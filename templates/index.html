@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CoPilote — Système de Covoiturage Urbain</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+</head>
+<body>
+
+<!-- ══ AUTH SCREEN ══ -->
+<div id="auth-screen" class="auth-screen">
+  <div class="auth-bg">
+    <div class="auth-orb orb1"></div>
+    <div class="auth-orb orb2"></div>
+    <div class="auth-orb orb3"></div>
+  </div>
+  <div class="auth-card">
+
+    <!-- LOGIN -->
+    <div id="form-login" class="auth-form active">
+      <div class="auth-logo">Co<span>Pilote</span></div>
+      <div class="auth-subtitle">Système d'Analyse de Covoiturage</div>
+      <h2 class="auth-title">Connexion</h2>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" class="form-input" placeholder="votre@email.com" autocomplete="email">
+      </div>
+      <div class="form-group">
+        <label>Mot de passe</label>
+        <input type="password" id="login-password" class="form-input" placeholder="••••••••">
+      </div>
+      <div id="login-error" class="auth-error" style="display:none"></div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">Se connecter</button>
+      <div class="auth-switch">Pas de compte ? <a onclick="showRegister()">S'inscrire</a></div>
+    </div>
+
+    <!-- REGISTER -->
+    <div id="form-register" class="auth-form">
+      <div class="auth-logo">Co<span>Pilote</span></div>
+      <h2 class="auth-title">Créer un compte</h2>
+      <div class="form-group">
+        <label>Nom complet</label>
+        <input type="text" id="reg-name" class="form-input" placeholder="Prénom Nom">
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="reg-email" class="form-input" placeholder="votre@email.com">
+      </div>
+      <div class="form-group">
+        <label>Mot de passe (min. 6 caractères)</label>
+        <input type="password" id="reg-password" class="form-input" placeholder="••••••••">
+      </div>
+      <div class="form-group">
+        <label>Rôle</label>
+        <select id="reg-role" class="form-input">
+          <option value="driver">🚗 Conducteur — Propose des trajets</option>
+          <option value="passenger">👤 Passager — Cherche des trajets</option>
+          <option value="urban">🏙️ Gestionnaire urbain — Analyse les données</option>
+        </select>
+      </div>
+      <div id="reg-error" class="auth-error" style="display:none"></div>
+      <button class="btn btn-primary btn-full" onclick="doRegister()">Créer mon compte</button>
+      <div class="auth-switch">Déjà inscrit ? <a onclick="showLogin()">Se connecter</a></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ APP SCREEN ══ -->
+<div id="app-screen" class="app-wrapper" style="display:none">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="logo">
+      <div class="logo-mark">Co<span>Pilote</span></div>
+      <div class="logo-sub">Covoiturage Urbain · Gümüşhane</div>
+    </div>
+    <nav class="nav" id="nav-menu"></nav>
+    <div class="sidebar-footer">
+      <div class="user-card" id="sidebar-user"></div>
+      <button class="btn-logout" onclick="doLogout()">🚪 Déconnexion</button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="main-area">
+    <div class="topbar">
+      <div class="topbar-left">
+        <button class="sidebar-toggle" onclick="toggleSidebar()">☰</button>
+        <div class="topbar-title" id="page-title">Tableau de Bord</div>
+      </div>
+      <div class="topbar-actions">
+        <div class="live-badge"><span class="status-dot"></span>Flask · SQLite · NetworkX</div>
+        <div class="user-badge" id="topbar-user"></div>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ CSV</button>
+        <button class="btn btn-primary btn-sm" id="btn-add-trip" onclick="showAddTrip()" style="display:none">+ Trajet</button>
+      </div>
+    </div>
+    <div id="app-content" class="content">
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Chargement...</p></div>
+    </div>
+  </main>
+</div>
+
+<!-- ══ MODAL TRIP ══ -->
+<div class="modal-overlay" id="modal-trip" style="display:none">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-trip-title">Nouveau Trajet</div>
+      <button class="modal-close" onclick="closeModal('modal-trip')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-trip-id">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Nœud de départ</label>
+          <select id="trip-from" class="form-input"></select>
+        </div>
+        <div class="form-group">
+          <label>Nœud d'arrivée</label>
+          <select id="trip-to" class="form-input"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Distance (km)</label>
+          <input type="number" id="trip-dist" class="form-input" placeholder="4.2" step="0.1" min="0.1">
+        </div>
+        <div class="form-group">
+          <label>Passagers</label>
+          <input type="number" id="trip-pass" class="form-input" placeholder="3" min="1" max="8">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Intensité</label>
+        <select id="trip-intensity" class="form-input">
+          <option value="high">🟠 Élevée</option>
+          <option value="med" selected>🔵 Moyenne</option>
+          <option value="low">⚫ Faible</option>
+        </select>
+      </div>
+      <button class="btn btn-primary btn-full" id="submit-trip-btn" onclick="submitTrip()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL CONFIRM DELETE ══ -->
+<div class="modal-overlay" id="modal-confirm" style="display:none">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header">
+      <div class="modal-title">⚠️ Confirmer la suppression</div>
+      <button class="modal-close" onclick="closeModal('modal-confirm')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--text2);margin-bottom:18px">Cette action est <strong>irréversible</strong>. Le trajet sera supprimé de la base de données SQLite.</p>
+      <div style="display:flex;gap:10px">
+        <button class="btn btn-ghost btn-full" onclick="closeModal('modal-confirm')">Annuler</button>
+        <button class="btn btn-danger btn-full" id="confirm-delete-btn">🗑 Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container" class="toast-container"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
