@@ -191,16 +191,16 @@ def register():
     role     = data.get('role', 'passenger')
 
     if not name or not email or not password:
-        return jsonify({'error': 'Tous les champs sont requis'}), 400
+        return jsonify({'error': 'Tüm alanlar zorunludur.'}), 400
     if len(password) < 6:
-        return jsonify({'error': 'Mot de passe trop court (min. 6 caractères)'}), 400
+        return jsonify({'error': 'Parola çok kısa. En az 6 karakter olmalıdır.'}), 400
     if role not in ('admin', 'driver', 'passenger', 'urban'):
-        return jsonify({'error': 'Rôle invalide'}), 400
+        return jsonify({'error': 'Geçersiz rol.'}), 400
 
     db = get_db()
     existing = db.execute('SELECT id FROM users WHERE email=?', (email,)).fetchone()
     if existing:
-        return jsonify({'error': 'Cet email est déjà utilisé'}), 409
+        return jsonify({'error': 'Bu email adresi zaten kullanılıyor.'}), 409
 
     hashed     = hash_password(password)
     created_at = datetime.now().strftime('%Y-%m-%d')
@@ -214,7 +214,7 @@ def register():
     session['user_role'] = user['role']
 
     db.execute("INSERT INTO activity_log (type, message, user_id, created_at) VALUES (?,?,?,?)",
-               ('o', f'Nouveau compte créé : <strong>{name}</strong>', user['id'], 'À l\'instant'))
+               ('o', f'Yeni hesap oluşturuldu: <strong>{name}</strong>', user['id'], 'Şu anda'))
     db.commit()
 
     return jsonify({'success': True, 'user': {
@@ -229,19 +229,19 @@ def login():
     password = data.get('password', '')
 
     if not email or not password:
-        return jsonify({'error': 'Email et mot de passe requis'}), 400
+        return jsonify({'error': 'Email ve parola gereklidir'}), 400
 
     db   = get_db()
     user = db.execute('SELECT * FROM users WHERE email=?', (email,)).fetchone()
     if not user or not verify_password(dict(user)['password'], password):
-        return jsonify({'error': 'Email ou mot de passe incorrect'}), 401
+        return jsonify({'error': 'Email veya parola hatalı'}), 401
 
     user = dict(user)
     session['user_id']   = user['id']
     session['user_role'] = user['role']
 
     db.execute("INSERT INTO activity_log (type, message, user_id, created_at) VALUES (?,?,?,?)",
-               ('b', f'Connexion de <strong>{user["name"]}</strong>', user['id'], 'À l\'instant'))
+               ('b', f'Giriş yapmak <strong>{user["name"]}</strong>', user['id'], 'Şu anda'))
     db.commit()
 
     return jsonify({'success': True, 'user': {
@@ -255,7 +255,7 @@ def logout():
     if user:
         db = get_db()
         db.execute("INSERT INTO activity_log (type, message, user_id, created_at) VALUES (?,?,?,?)",
-                   ('r', f'Déconnexion de <strong>{user["name"]}</strong>', user['id'], 'À l\'instant'))
+                   ('r', f'Çıkış yapmak <strong>{user["name"]}</strong>', user['id'], 'Şu anda'))
         db.commit()
     session.clear()
     return jsonify({'success': True})
@@ -712,7 +712,7 @@ def stats_summary():
 @login_required
 def stats_weekly():
     import pandas as pd
-    days = ['Lun','Mar','Mer','Jeu','Ven','Sam','Dim']
+    days = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cmt', 'Pazar']
     base = [145,192,168,241,228,89,71]
     df   = pd.DataFrame({'day': days, 'trips': base})
     df['co2']      = (df['trips'] * 0.42).round(2)
@@ -793,16 +793,16 @@ def stats_co2():
 #  GRAPH / DIJKSTRA (NetworkX)
 # ════════════════════════════════════════
 NODES = {
-    'A': {'id':'A','name':'Centre-Ville',   'lat':40.4600,'lng':39.4800,'type':'hub'},
-    'B': {'id':'B','name':'Gare Centrale',  'lat':40.4550,'lng':39.4700,'type':'hub'},
-    'C': {'id':'C','name':'Université',     'lat':40.4680,'lng':39.4900,'type':'place'},
-    'D': {'id':'D','name':'Hôpital',        'lat':40.4520,'lng':39.4950,'type':'place'},
-    'E': {'id':'E','name':'Marché Central', 'lat':40.4640,'lng':39.4650,'type':'place'},
-    'F': {'id':'F','name':'Aéroport',       'lat':40.4450,'lng':39.4600,'type':'hub'},
-    'G': {'id':'G','name':'Zone Nord',      'lat':40.4750,'lng':39.4830,'type':'zone'},
-    'H': {'id':'H','name':'Zone Sud',       'lat':40.4490,'lng':39.4870,'type':'zone'},
-    'I': {'id':'I','name':'Parc Industriel','lat':40.4600,'lng':39.5000,'type':'zone'},
-    'J': {'id':'J','name':'Résidence Est',  'lat':40.4670,'lng':39.5050,'type':'zone'},
+    'A': {'id':'A','name':'Şehir Merkezi',   'lat':40.4600,'lng':39.4800,'type':'hub'},
+    'B': {'id':'B','name':'Merkez İstasyon',  'lat':40.4550,'lng':39.4700,'type':'hub'},
+    'C': {'id':'C','name':'Üniversite',     'lat':40.4680,'lng':39.4900,'type':'place'},
+    'D': {'id':'D','name':'Hastane',        'lat':40.4520,'lng':39.4950,'type':'place'},
+    'E': {'id':'E','name':'Merkez Pazar', 'lat':40.4640,'lng':39.4650,'type':'place'},
+    'F': {'id':'F','name':'Havaalanı',       'lat':40.4450,'lng':39.4600,'type':'hub'},
+    'G': {'id':'G','name':'Kuzey Bölgesi',      'lat':40.4750,'lng':39.4830,'type':'zone'},
+    'H': {'id':'H','name':'Güney Bölgesi',       'lat':40.4490,'lng':39.4870,'type':'zone'},
+    'I': {'id':'I','name':'Sanayi Parkı','lat':40.4600,'lng':39.5000,'type':'zone'},
+    'J': {'id':'J','name':'Doğu Konutu',  'lat':40.4670,'lng':39.5050,'type':'zone'},
 }
 EDGES = [
     ('A','B',2.1),('A','C',3.4),('A','E',1.8),
@@ -847,7 +847,7 @@ def run_dijkstra():
     to_id   = data.get('to_node', '').upper()
 
     if from_id not in G or to_id not in G:
-        return jsonify({'error': 'Nœuds invalides'}), 400
+        return jsonify({'error': 'Geçersiz düğümler'}), 400
     try:
         path = nx.dijkstra_path(G, from_id, to_id, weight='weight')
         dist = nx.dijkstra_path_length(G, from_id, to_id, weight='weight')
@@ -927,7 +927,7 @@ def create_booking():
     # empêcher réservation propre trajet
     if trip['user_id'] == user['id']:
         return jsonify({
-            'error': 'Impossible de réserver votre propre trajet'
+            'error': 'Kendi seyahatinizi rezerve edemiyorsunuz.'
         }), 400
 
 
@@ -947,12 +947,12 @@ def create_booking():
 
     if existing:
         return jsonify({
-            'error': 'Réservation déjà existante'
+            'error': 'Rezervasyon zaten mevcut.'
         }), 409
 
     created_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
 
-    # créer réservation
+    # crear réservation
     db.execute(
         '''
         INSERT INTO bookings (
@@ -984,9 +984,9 @@ def create_booking():
         ''',
         (
             'o',
-            f'Nouvelle réservation sur trajet #{trip_id}',
+            f'Güzergahta yeni rezervasyon #{trip_id}',
             user['id'],
-            "À l'instant"
+            "Şu anda"
         )
     )
 
@@ -1086,7 +1086,7 @@ def update_booking(booking_id):
 
     if status not in ('accepted', 'rejected'):
         return jsonify({
-            'error': 'Status invalide'
+            'error': 'Geçersiz durum'
         }), 400
 
     db = get_db()
@@ -1105,7 +1105,7 @@ def update_booking(booking_id):
 
     if not booking:
         return jsonify({
-            'error': 'Réservation introuvable'
+            'error': 'Rezervasyon bulunamadı.'
         }), 404
 
     booking = dict(booking)
@@ -1116,7 +1116,7 @@ def update_booking(booking_id):
         and booking['driver_id'] != user['id']
     ):
         return jsonify({
-            'error': 'Accès refusé'
+            'error': 'Erişim engellendi'
         }), 403
 
     db.execute(
@@ -1143,10 +1143,9 @@ def update_booking(booking_id):
         ''',
         (
             'b',
-            f'Réservation #{booking_id} → {status}',
+            f'Rezervasyon #{booking_id} → {status}',
             user['id'],
-            "À l'instant"
-        )
+            "Şu anda")
     )
 
     db.commit()
@@ -1187,7 +1186,7 @@ def cancel_booking(booking_id):
         and booking['passenger_id'] != user['id']
     ):
         return jsonify({
-            'error': 'Accès refusé'
+            'error': 'Erişim engellendi'
         }), 403
 
     db.execute(
@@ -1210,9 +1209,9 @@ def cancel_booking(booking_id):
         ''',
         (
             'r',
-            f'Réservation #{booking_id} annulée',
+            f'Rezervasyon #{booking_id} iptal edildi',
             user['id'],
-            "À l'instant"
+            "Şu anda"
         ),
     )
 

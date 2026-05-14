@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════
    COPILOTE — app.js (tek bir JS dosyası)
-   İçerir : API, Auth, Map, Dijkstra, Navigation, Modals
+   İçerir : API, Auth, Map, Dijkstra, Navigasyon, Modals
    ═══════════════════════════════════════════════════════ */
 
 // ════════════════════════════════════════
@@ -69,12 +69,12 @@ const TRANSLATIONS = {
 
     add_trip: 'Yeni Yolculuk',
 
-    active: 'Actif',
-    done: 'Bitmiş',
+    active: 'Aktif',
+    done: 'Tamamlandı',
 
-    reserve: 'Réserver',
+    reserve: 'Rezervasyon',
 
-    completed: 'Complet'
+    completed: 'Dolu'
   },
 
   en: {
@@ -299,7 +299,7 @@ async function initMainMap() {
 }
 
 function renderMapPage(container) {
-  container.innerHTML = `<div class="grid-3-1" style="align-items:start"><div class="panel fade-up"><div class="panel-header"><div class="panel-title">🗺️ Carte Complète — OpenStreetMap</div><div style="display:flex;gap:8px"><button class="btn btn-ghost btn-sm" onclick="toggleHeatmap()">🌡️ Chaleur</button><button class="btn btn-ghost btn-sm" onclick="initFullMap()">↺ Reset</button></div></div><div class="panel-body"><div id="fullmap"></div><div style="margin-top:10px;display:flex;gap:12px;font-size:11px;color:var(--muted);flex-wrap:wrap"><span style="color:var(--accent)">● Hub</span><span style="color:var(--accent2)">● Lieu</span><span style="color:var(--accent3)">● Zone</span><span style="margin-left:auto">Leaflet · OpenStreetMap · CARTO Dark</span></div></div></div><div style="display:flex;flex-direction:column;gap:16px"><div class="panel fade-up"><div class="panel-header"><div class="panel-title">📍 Nœuds du Graphe</div></div><div class="panel-body" style="max-height:300px;overflow-y:auto">${Object.values(graphNodes).map(n=>`<div class="stat-row"><div class="stat-icon ${n.type==='hub'?'o':n.type==='place'?'b':'a'}">${n.type==='hub'?'🔴':n.type==='place'?'📍':'📌'}</div><div class="stat-info"><div class="stat-name">${n.name}</div><div class="stat-desc">Nœud ${n.id} · ${n.type}</div></div></div>`).join('')}</div></div><div class="panel fade-up"><div class="panel-header"><div class="panel-title">📊 Réseau</div></div><div class="panel-body"><div class="stat-row"><div class="stat-icon o">🔗</div><div class="stat-info"><div class="stat-name">Connexions (arêtes)</div></div><div class="stat-val" style="color:var(--accent)">${graphEdges.length}</div></div><div class="stat-row"><div class="stat-icon b">📍</div><div class="stat-info"><div class="stat-name">Nœuds</div></div><div class="stat-val" style="color:var(--accent2)">${Object.keys(graphNodes).length}</div></div></div></div></div></div>`;
+  container.innerHTML = `<div class="grid-3-1" style="align-items:start"><div class="panel fade-up"><div class="panel-header"><div class="panel-title">🗺️ Tam Harita — OpenStreetMap</div><div style="display:flex;gap:8px"><button class="btn btn-ghost btn-sm" onclick="toggleHeatmap()">🌡️ Sıcaklık</button><button class="btn btn-ghost btn-sm" onclick="initFullMap()">↺ Sıfırla</button></div></div><div class="panel-body"><div id="fullmap"></div><div style="margin-top:10px;display:flex;gap:12px;font-size:11px;color:var(--muted);flex-wrap:wrap"><span style="color:var(--accent)">● Hub</span><span style="color:var(--accent2)">● Yer</span><span style="color:var(--accent3)">● Alan</span><span style="margin-left:auto">Leaflet · OpenStreetMap · CARTO Dark</span></div></div></div><div style="display:flex;flex-direction:column;gap:16px"><div class="panel fade-up"><div class="panel-header"><div class="panel-title">📍 Grafik Düğümleri</div></div><div class="panel-body" style="max-height:300px;overflow-y:auto">${Object.values(graphNodes).map(n=>`<div class="stat-row"><div class="stat-icon ${n.type==='hub'?'o':n.type==='place'?'b':'a'}">${n.type==='hub'?'🔴':n.type==='place'?'📍':'📌'}</div><div class="stat-info"><div class="stat-name">${n.name}</div><div class="stat-desc">Düğüm ${n.id} · ${n.type}</div></div></div>`).join('')}</div></div><div class="panel fade-up"><div class="panel-header"><div class="panel-title">📊 Ağ</div></div><div class="panel-body"><div class="stat-row"><div class="stat-icon o">🔗</div><div class="stat-info"><div class="stat-name">Bağlantılar </div></div><div class="stat-val" style="color:var(--accent)">${graphEdges.length}</div></div><div class="stat-row"><div class="stat-icon b">📍</div><div class="stat-info"><div class="stat-name">Düğümler</div></div><div class="stat-val" style="color:var(--accent2)">${Object.keys(graphNodes).length}</div></div></div></div></div></div>`;
 }
 
 async function initFullMap() {
@@ -356,7 +356,7 @@ let selFrom = null, selTo = null;
 
 function renderDijkstraPage(container) {
   const ids = Object.keys(graphNodes);
-  container.innerHTML = `<div class="grid-2" style="align-items:start"><div style="display:flex;flex-direction:column;gap:20px"><div class="panel fade-up"><div class="panel-header"><div class="panel-title">⚡ Calcul Dijkstra — NetworkX (Python)</div></div><div class="panel-body"><div style="margin-bottom:14px"><div style="font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">1 — Nœud de départ</div><div class="node-graph" id="from-nodes">${ids.map(id=>`<div class="node-chip" id="from-${id}" onclick="selectFrom('${id}')">${id}: ${graphNodes[id].name.split(' ')[0]}</div>`).join('')}</div></div><div style="margin-bottom:16px"><div style="font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">2 — Nœud d'arrivée</div><div class="node-graph" id="to-nodes">${ids.map(id=>`<div class="node-chip" id="to-${id}" onclick="selectTo('${id}')">${id}: ${graphNodes[id].name.split(' ')[0]}</div>`).join('')}</div></div><button class="btn btn-primary btn-full" onclick="runDijkstra()">⚡ Calculer via Flask/NetworkX</button></div></div><div class="panel fade-up" id="dijkstra-result" style="display:none"><div class="panel-header"><div class="panel-title">📍 Résultat NetworkX</div></div><div class="panel-body" id="dijkstra-result-body"></div></div><div class="panel fade-up"><div class="panel-header"><div class="panel-title">💡 Algorithme Dijkstra (NetworkX)</div></div><div class="panel-body"><div class="algo-box"><div class="algo-title">Python — NetworkX</div><div class="algo-code"><span class="algo-highlight">import</span> networkx <span class="algo-highlight">as</span> nx<br><br>G = nx.Graph()<br>G.add_edge('A','B', weight=2.1)<br># ... (${graphEdges.length} arêtes total)<br><br>path = nx.dijkstra_path(G, source, target)<br>dist = nx.dijkstra_path_length(G, source, target)</div></div></div></div></div><div class="panel fade-up"><div class="panel-header"><div class="panel-title">🗺️ Visualisation</div></div><div class="panel-body"><div id="route-map"></div><div style="margin-top:10px;font-size:11px;color:var(--muted)"><span style="color:var(--accent)">━━</span> Chemin optimal (NetworkX)</div></div></div></div>`;
+  container.innerHTML = `<div class="grid-2" style="align-items:start"><div style="display:flex;flex-direction:column;gap:20px"><div class="panel fade-up"><div class="panel-header"><div class="panel-title"> Dijkstra hesaplaması</div></div><div class="panel-body"><div style="margin-bottom:14px"><div style="font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">1 — Başlangıç ​​düğümü</div><div class="node-graph" id="from-nodes">${ids.map(id=>`<div class="node-chip" id="from-${id}" onclick="selectFrom('${id}')">${id}: ${graphNodes[id].name.split(' ')[0]}</div>`).join('')}</div></div><div style="margin-bottom:16px"><div style="font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">2 — Varış düğümü</div><div class="node-graph" id="to-nodes">${ids.map(id=>`<div class="node-chip" id="to-${id}" onclick="selectTo('${id}')">${id}: ${graphNodes[id].name.split(' ')[0]}</div>`).join('')}</div></div><button class="btn btn-primary btn-full" onclick="runDijkstra()">Hesaplamak</button></div></div><div class="panel fade-up" id="dijkstra-result" style="display:none"><div class="panel-header"><div class="panel-title">Sonucu</div></div><div class="panel-body" id="dijkstra-result-body"></div></div><div class="panel fade-up"><div class="panel-header"><div class="panel-title">💡Dijkstra algoritması (NetworkX)</div></div><div class="panel-body"><div class="algo-box"><div class="algo-title">Python — NetworkX</div><div class="algo-code"><span class="algo-highlight">import</span> networkx <span class="algo-highlight">as</span> nx<br><br>G = nx.Graph()<br>G.add_edge('A','B', weight=2.1)<br># ... (${graphEdges.length} arêtes total)<br><br>path = nx.dijkstra_path(G, source, target)<br>dist = nx.dijkstra_path_length(G, source, target)</div></div></div></div></div><div class="panel fade-up"><div class="panel-header"><div class="panel-title">🗺️ Görselleştirme</div></div><div class="panel-body"><div id="route-map"></div><div style="margin-top:10px;font-size:11px;color:var(--muted)"><span style="color:var(--accent)">━━</span> En uygun yol (NetworkX)</div></div></div></div>`;
 }
 
 function selectFrom(id) {
@@ -409,13 +409,13 @@ async function saveRoute() {
 
 
 // ════════════════════════════════════════
-//  NAVIGATION & PAGES
+//  Navigasyon & PAGES
 // ════════════════════════════════════════
 let currentPage = 'dashboard', sidebarOpen = true;
 let graphNodes  = {}, graphEdges = [];
 
 const NAV_ITEMS = [
-  { section: 'Navigation' },
+  { section: 'Navigasyon' },
   { id:'dashboard', icon:'🏠', label:'Kontrol Paneli' },
   { id:'map',       icon:'🗺️', label:'İnteraktif Harita' },
   { id:'trips',     icon:'🚗', label:'Yolculuklarım' },
@@ -425,11 +425,11 @@ const NAV_ITEMS = [
   label:'Rezervasyonlar',
   roles:['driver','passenger']
  },
-  { section: 'Analyse' },
+  { section: 'Analiz' },
   { id:'dijkstra',  icon:'⚡', label:'Dijkstra optimizasyonu' },
   { id:'stats',     icon:'📊', label:'İstatistikler (Pandalar)' },
   { id:'actors',    icon:'👥', label:'Sistem Aktörleri' },
-  { section: 'Administration' },
+  { section: 'Yönetim' },
   { id:'users',     icon:'🔐', label:'Kullanıcılar',   roles:['admin','urban'] },
   { id:'database',  icon:'🗄️', label:'SQLite Veritabanı', roles:['admin','urban'] },
   { section: 'Sistem' },
@@ -471,7 +471,7 @@ function toggleSidebar(forceClose) {
 async function navigateTo(page) {
   currentPage = page;
   const titles = { dashboard:'Kontrol Paneli', map:'İnteraktif Harita', trips:'Yolculuklarım',
-    dijkstra:'Optimisation Dijkstra — NetworkX', stats:'İstatistikler — Pandas',
+    dijkstra:'Dijkstra Optimizasyonu', stats:'İstatistikler — Pandas',
     actors:'Sistem Aktörleri', users:'Kullanıcılar', database:'SQLite Veritabanı', settings:'Ayarlar' };
   document.getElementById('page-title').textContent = titles[page] || page;
   buildNav();
@@ -565,9 +565,9 @@ async function renderDashboard(container) {
       <div class="panel-header"><div class="panel-title">🏆 Onun Yolculuğu (SQLite)</div><span class="panel-action" onclick="navigateTo('trips')">Tümünü Gör</span></div>
       <div class="panel-body">
         <table class="data-table">
-          <thead><tr><th>Trajet</th><th>Passagers</th><th>Yoğunluk</th></tr></thead>
+          <thead><tr><th>Yolculuk</th><th>Yolcu</th><th>Yoğunluk</th></tr></thead>
           <tbody>
-          ${trips.slice(0,5).map(t=>`<tr><td><div class="td-main">${t.from_name} → ${t.to_name}</div><div class="td-sub">${t.distance} km · ${t.duration} min</div></td><td>${t.passengers} 👤</td><td><span class="pill ${t.intensity}">${{high:'Élevée',med:'Moyenne',low:'Faible'}[t.intensity]}</span></td></tr>`).join('')}
+          ${trips.slice(0,5).map(t=>`<tr><td><div class="td-main">${t.from_name} → ${t.to_name}</div><div class="td-sub">${t.distance} km · ${t.duration} dakika</div></td><td>${t.passengers} 👤</td><td><span class="pill ${t.intensity}">${{high:'Yüksek',med:'Ortalama',low:'Zayıf'}[t.intensity]}</span></td></tr>`).join('')}
           </tbody>
         </table>
       </div>
@@ -585,13 +585,13 @@ async function renderTripsPage(container) {
       <div class="panel-title">🚗 ${isAdmin()?'Tous les Trajets':'Mes Trajets'} — SQLite (${trips.length})</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <select id="filter-int" class="form-input" style="padding:6px 10px;font-size:12px" onchange="filterTrips()">
-          <option value="">Toutes intensités</option>
-          <option value="high">🟠 Élevée</option><option value="med">🔵 Moyenne</option><option value="low">⚫ Faible</option>
+          <option value="">Tüm intensiteler</option>
+          <option value="high">🟠 Yüksek</option><option value="med">🔵 Orta</option><option value="low">⚫ Düşük</option>
         </select>
         <select id="filter-status" class="form-input" style="padding:6px 10px;font-size:12px" onchange="filterTrips()">
-          <option value="">Tous statuts</option><option value="active">Actif</option><option value="done">Terminé</option>
+          <option value="">Tüm statüler</option><option value="active">Aktif</option><option value="done">Tamamlanmış</option>
         </select>
-        ${!isUrban()?`<button class="btn btn-primary btn-sm" onclick="showAddTrip()">+ Nouveau</button>`:''}
+        ${!isUrban()?`<button class="btn btn-primary btn-sm" onclick="showAddTrip()">+ Yeni</button>`:''}
       </div>
     </div>
     <div class="panel-body" style="padding:0">
@@ -599,8 +599,8 @@ async function renderTripsPage(container) {
         <table class="data-table" style="min-width:750px">
           <thead><tr>
             <th style="padding-left:18px">De → À</th>
-            <th>Distance</th><th>Passagers</th><th>Intensité</th><th>Statut</th><th>Date</th><th>Conducteur</th>
-            ${!isUrban()?'<th>Actions</th>':''}
+            <th>Mesafe</th><th>Yolcular</th><th>Yoğunluk</th><th>Durum</th><th>Tarih</th><th>Sürücü</th>
+            ${!isUrban()?'<th>Eylemler</th>':''}
           </tr></thead>
           <tbody id="trips-body">${renderTripRows(trips)}</tbody>
         </table>
@@ -611,7 +611,7 @@ async function renderTripsPage(container) {
 }
 
 function renderTripRows(trips) {
-  if (!trips.length) return `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--muted)">Aucun trajet trouvé</td></tr>`;
+  if (!trips.length) return `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--muted)">Rota bulunamadı.</td></tr>`;
   return trips.map(t => {
     const canE = canEdit(t), canD = canDelete(t);
    const actions = !isUrban() ? `
@@ -626,7 +626,7 @@ function renderTripRows(trips) {
         class="btn btn-primary btn-sm"
         onclick="bookTrip(${t.id})">
 
-        📌 Réserver
+        📌 Rezervasyon yapmak için
 
       </button>
       `
@@ -680,15 +680,15 @@ function renderTripRows(trips) {
             font-size:11px;
             color:var(--muted);
             margin-top:2px;
-    ${t.seats_left} ${t.seats_left === 1 ? 'place restante' : 'places restantes'}
-          ${t.seats_left} place(s) restante(s)
+    ${t.seats_left} ${t.seats_left === 1 ? 'kalan alan' : 'kalan alanlar'}
+          ${t.seats_left} kalan yer(ler)
         </div>`
       : ''
   }
 
 </div></td>
-      <td><span class="pill ${t.intensity}">${{high:'Élevée',med:'Moyenne',low:'Faible'}[t.intensity]}</span></td>
-      <td><span class="pill ${t.status==='active'?'ok':'low'}">${t.status==='active'?'Actif':'Terminé'}</span></td>
+      <td><span class="pill ${t.intensity}">${{high:'Yüksek',med:'Orta',low:'Düşük'}[t.intensity]}</span></td>
+      <td><span class="pill ${t.status==='active'?'ok':'low'}">${t.status==='active'?'Aktif':'Tamamlanmış'}</span></td>
       <td>${t.date||'—'}</td>
       <td>${t.driver_name||'—'}</td>
       ${actions}
@@ -719,38 +719,38 @@ async function renderStatsPage(container) {
   const i = intens.intensity;
   container.innerHTML = `
   <div class="kpi-grid fade-up">
-    <div class="kpi-card orange"><div class="kpi-icon">📏</div><div class="kpi-label">Distance Totale</div><div class="kpi-value">${sum.total_distance||0} km</div></div>
-    <div class="kpi-card blue"><div class="kpi-icon">👤</div><div class="kpi-label">Passagers Total</div><div class="kpi-value">${sum.total_passengers||0}</div></div>
-    <div class="kpi-card amber"><div class="kpi-icon">📊</div><div class="kpi-label">Moy. passagers/trajet</div><div class="kpi-value">${sum.avg_passengers||0}</div></div>
-    <div class="kpi-card green"><div class="kpi-icon">🌱</div><div class="kpi-label">CO₂ Économisé</div><div class="kpi-value">${co2.total_co2_kg||0} kg</div></div>
+    <div class="kpi-card orange"><div class="kpi-icon">📏</div><div class="kpi-label">Toplam Mesafe</div><div class="kpi-value">${sum.total_distance||0} km</div></div>
+    <div class="kpi-card blue"><div class="kpi-icon">👤</div><div class="kpi-label">Toplam Yolcular</div><div class="kpi-value">${sum.total_passengers||0}</div></div>
+    <div class="kpi-card amber"><div class="kpi-icon">📊</div><div class="kpi-label">Ortalama Yolcu/Seyahat</div><div class="kpi-value">${sum.avg_passengers||0}</div></div>
+    <div class="kpi-card green"><div class="kpi-icon">🌱</div><div class="kpi-label">CO₂ Tasarrufu</div><div class="kpi-value">${co2.total_co2_kg||0} kg</div></div>
   </div>
   <div class="grid-2">
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">📅 Trafic Hebdomadaire (Pandas)</div></div>
+      <div class="panel-header"><div class="panel-title">📅 Haftalık Trafik (Pandas)</div></div>
       <div class="panel-body">
         <div class="bar-chart">${w.map(d=>`<div class="bar-group"><div class="bar" style="height:${Math.round(d.trips/maxDay*100)}%;background:${d.trips===maxDay?'#ff7c20':'#3b82f6'}"></div><div class="bar-lbl">${d.day}<br><span style="color:#ff7c20;font-size:9px">${d.trips}</span></div></div>`).join('')}</div>
       </div>
     </div>
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">🎯 Répartition par Intensité (Pandas)</div></div>
+      <div class="panel-header"><div class="panel-title">🎯 Yoğunluğa Göre Dağılım (Pandas)</div></div>
       <div class="panel-body">
-        <div class="prog-row"><div class="prog-header"><span class="prog-label">🟠 Élevée</span><span class="prog-val" style="color:var(--accent)">${i.high||0} trajets (${i.high_pct||0}%)</span></div><div class="prog-track"><div class="prog-fill" data-width="${i.high_pct||0}" style="background:var(--accent)"></div></div></div>
-        <div class="prog-row"><div class="prog-header"><span class="prog-label">🔵 Moyenne</span><span class="prog-val" style="color:var(--accent2)">${i.med||0} trajets (${i.med_pct||0}%)</span></div><div class="prog-track"><div class="prog-fill" data-width="${i.med_pct||0}" style="background:var(--accent2)"></div></div></div>
-        <div class="prog-row"><div class="prog-header"><span class="prog-label">⚫ Faible</span><span class="prog-val" style="color:var(--muted)">${i.low||0} trajets (${i.low_pct||0}%)</span></div><div class="prog-track"><div class="prog-fill" data-width="${i.low_pct||0}" style="background:var(--muted)"></div></div></div>
+        <div class="prog-row"><div class="prog-header"><span class="prog-label">🟠 Yüksek</span><span class="prog-val" style="color:var(--accent)">${i.high||0} trajets (${i.high_pct||0}%)</span></div><div class="prog-track"><div class="prog-fill" data-width="${i.high_pct||0}" style="background:var(--accent)"></div></div></div>
+        <div class="prog-row"><div class="prog-header"><span class="prog-label">🔵 Orta</span><span class="prog-val" style="color:var(--accent2)">${i.med||0} trajets (${i.med_pct||0}%)</span></div><div class="prog-track"><div class="prog-fill" data-width="${i.med_pct||0}" style="background:var(--accent2)"></div></div></div>
+        <div class="prog-row"><div class="prog-header"><span class="prog-label">⚫ Düşük</span><span class="prog-val" style="color:var(--muted)">${i.low||0} trajets (${i.low_pct||0}%)</span></div><div class="prog-track"><div class="prog-fill" data-width="${i.low_pct||0}" style="background:var(--muted)"></div></div></div>
         <div style="margin-top:16px"><div class="algo-box"><div class="algo-title">🌱 Impact CO₂ (Pandas)</div>
         <div class="algo-code">Formule : dist × 120g/km<br>Total : ${co2.total_co2_kg||0} kg<br>Moy/trajet : ${co2.avg_co2_per_trip||0} kg<br>≈ ${co2.trees_equivalent||0} arbres/mois</div></div></div>
       </div>
     </div>
   </div>
   <div class="panel fade-up">
-    <div class="panel-header"><div class="panel-title">🔢 Fréquence des Nœuds (Pandas value_counts)</div></div>
+    <div class="panel-header"><div class="panel-title">🔢 Nodelerin Sıklığı (Pandas value_counts)</div></div>
     <div class="panel-body">
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px">
         ${nodes.nodes.map(n=>`<div style="background:var(--surface2);border-radius:10px;padding:14px;border:1px solid var(--border)">
           <div style="font-family:'Syne',sans-serif;font-weight:800;color:var(--accent);font-size:18px">${n.node}</div>
           <div style="font-size:12px;font-weight:500;margin:4px 0">${graphNodes[n.node]?.name||n.node}</div>
           <div style="height:4px;background:var(--surface3);border-radius:99px;overflow:hidden;margin:8px 0"><div style="height:100%;width:${n.pct}%;background:var(--accent);border-radius:99px"></div></div>
-          <div style="font-size:11px;color:var(--muted)">${n.count} trajet(s) · ${n.pct}%</div>
+          <div style="font-size:11px;color:var(--muted)">${n.count} yolculuk(lar) · ${n.pct}%</div>
         </div>`).join('')}
       </div>
     </div>
@@ -779,7 +779,7 @@ function renderActorsPage(container) {
     <div class="panel-header"><div class="panel-title">📋 Özet Tablosu</div></div>
     <div class="panel-body" style="padding:0">
       <table class="data-table" style="min-width:500px">
-        <thead><tr><th style="padding-left:18px">Acteur</th><th>Rôle</th><th>Ana İhtiyaç</th><th>Erişim</th></tr></thead>
+        <thead><tr><th style="padding-left:18px">Aktör</th><th>Rol</th><th>Ana İhtiyaç</th><th>Erişim</th></tr></thead>
         <tbody>
           <tr><td style="padding-left:18px"><strong>🚗 Sürücü</strong></td><td>Bir rota önerin</td><td>Yolcuları bulun</td><td><span class="pill high">CRUD rotaları</span></td></tr>
           <tr><td style="padding-left:18px"><strong>👤 Yolcu</strong></td><td>Araç arıyorum</td><td>En iyi rota</td><td><span class="pill med">Danışma</span></td></tr>
@@ -807,7 +807,7 @@ async function renderUsersPage(container) {
     <div class="panel-header"><div class="panel-title">🔐 Kayıtlı kullanıcılar (SQLite)</div></div>
     <div class="panel-body" style="padding:0">
       <table class="data-table" style="min-width:620px">
-        <thead><tr><th style="padding-left:18px">Kullanıcı</th><th>E-posta</th><th>Rôle</th><th>Kayıtlı olduğu tarih</th><th>Yolculuklar</th>${isAdmin()?'<th>Eylemler</th>':''}</tr></thead>
+        <thead><tr><th style="padding-left:18px">Kullanıcı</th><th>E-posta</th><th>Rol</th><th>Kayıtlı olduğu tarih</th><th>Yolculuklar</th>${isAdmin()?'<th>Eylemler</th>':''}</tr></thead>
         <tbody>
         ${users.map(u=>`<tr>
           <td style="padding-left:18px"><div style="display:flex;align-items:center;gap:10px">
