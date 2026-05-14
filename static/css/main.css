@@ -459,3 +459,30 @@ body { background:var(--bg); color:var(--text); font-family:'DM Sans',sans-serif
 .db-table-name { color:var(--accent); font-weight:700; }
 .db-field { color:var(--accent2); }
 .db-type { color:var(--accent3); }
+
+.badge {
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    background: rgba(255,255,255,0.08);
+}
+
+.trip-top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:12px;
+}
+
+.trip-route{
+    font-family:'Syne',sans-serif;
+    font-weight:700;
+    font-size:15px;
+    margin-bottom:6px;
+}
+
+.trip-meta{
+    color:var(--muted);
+    font-size:12px;
+}

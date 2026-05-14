@@ -8,17 +8,47 @@
 
 from flask import Flask, jsonify, request, session, render_template, redirect, url_for, send_from_directory, Response
 import sqlite3
-import hashlib
+from werkzeug.security import generate_password_hash, check_password_hash
 import os
 from datetime import datetime
 
 app = Flask(__name__)
 app.secret_key = "copilote_secret_key_2026"
 
+# ── Configuration des cookies de session ──
+app.config['SESSION_COOKIE_HTTPONLY'] = True   # Protège contre XSS
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'  # Évite les conflits CSRF / cookie bloqué
+app.config['PERMANENT_SESSION_LIFETIME'] = 3600  # Session expire après 1h d'inactivité
+
 DB_PATH = os.path.join(os.path.dirname(__file__), 'data', 'copilote.db')
 
+
+from functools import wraps
+
+
+def role_required(*roles):
+
+    def wrapper(f):
+
+        @wraps(f)
+        def decorated(*args, **kwargs):
+
+            user = get_current_user()
+
+            if not user:
+                return jsonify({'error': 'Non authentifié'}), 401
+
+            if user['role'] not in roles:
+                return jsonify({'error': 'Accès refusé'}), 403
+
+            return f(*args, **kwargs)
+
+        return decorated
+
+    return wrapper
+
 # ════════════════════════════════════════
-#  BASE DE DONNÉES
+#  DATABASE
 # ════════════════════════════════════════
 from flask import g
 
@@ -28,6 +58,13 @@ def get_db():
         g.db.row_factory = sqlite3.Row
         g.db.execute("PRAGMA foreign_keys = ON")
     return g.db
+
+@app.teardown_appcontext
+def close_db(exception=None):
+    """Ferme la connexion DB à la fin de chaque requête."""
+    db = g.pop('db', None)
+    if db is not None:
+        db.close()
 
 def init_db():
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
@@ -75,6 +112,29 @@ def init_db():
         )
     ''')
 
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS bookings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trip_id INTEGER,
+            passenger_id INTEGER,
+            status TEXT,
+            created_at TEXT
+        )
+    ''')
+
+    c.execute('''
+        CREATE TABLE IF NOT EXISTS vehicles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            driver_id INTEGER,
+            brand TEXT,
+            model TEXT,
+            plate_number TEXT,
+            seats INTEGER
+        )
+    ''')
+
+
+
     conn.commit()
     conn.close()
 
@@ -84,8 +144,15 @@ with app.app_context():
 # ════════════════════════════════════════
 #  HELPERS
 # ════════════════════════════════════════
-def hash_password(pwd):
-    return hashlib.sha256(pwd.encode()).hexdigest()
+
+
+
+def hash_password(password):
+    return generate_password_hash(password)
+
+
+def verify_password(hash_value, password):
+    return check_password_hash(hash_value, password)
 
 def login_required(f):
     from functools import wraps
@@ -166,7 +233,7 @@ def login():
 
     db   = get_db()
     user = db.execute('SELECT * FROM users WHERE email=?', (email,)).fetchone()
-    if not user or dict(user)['password'] != hash_password(password):
+    if not user or not verify_password(dict(user)['password'], password):
         return jsonify({'error': 'Email ou mot de passe incorrect'}), 401
 
     user = dict(user)
@@ -208,130 +275,347 @@ def me():
 @app.route('/api/trips', methods=['GET'])
 @login_required
 def get_trips():
+
     db   = get_db()
     user = get_current_user()
     role = user['role']
+
     intensity = request.args.get('intensity', '')
     status    = request.args.get('status', '')
 
-    query      = 'SELECT t.*, u.name as driver_name FROM trips t JOIN users u ON t.user_id=u.id'
-    params     = []
+    query = '''
+        SELECT
+    t.*,
+    u.name as driver_name,
+
+    (
+        t.passengers -
+
+        (
+            SELECT COUNT(*)
+            FROM bookings b
+            WHERE b.trip_id = t.id
+            AND b.status = 'accepted'
+        )
+
+    ) as seats_left
+
+FROM trips t
+
+JOIN users u
+ON t.user_id = u.id
+    '''
+
+    params = []
     conditions = []
 
-    if role in ('driver', 'passenger'):
-        conditions.append('t.user_id=?')
+    # DRIVER → uniquement ses trajets
+    if role == 'driver':
+        conditions.append('t.user_id = ?')
         params.append(user['id'])
+
+    # PASSENGER → uniquement trajets actifs disponibles
+    elif role == 'passenger':
+        conditions.append('t.status = ?')
+        params.append('active')
+
+    # filtres supplémentaires
     if intensity:
-        conditions.append('t.intensity=?')
+        conditions.append('t.intensity = ?')
         params.append(intensity)
+
     if status:
-        conditions.append('t.status=?')
+        conditions.append('t.status = ?')
         params.append(status)
+
+    # construire requête
     if conditions:
         query += ' WHERE ' + ' AND '.join(conditions)
+
     query += ' ORDER BY t.id DESC'
 
-    trips = [dict(r) for r in db.execute(query, params).fetchall()]
-    return jsonify({'trips': trips, 'total': len(trips)})
+    trips = [
+        dict(row)
+        for row in db.execute(query, params).fetchall()
+    ]
+
+    return jsonify({
+        'trips': trips,
+        'total': len(trips)
+    })
 
 
 @app.route('/api/trips', methods=['POST'])
 @login_required
+@role_required('admin', 'driver')
 def create_trip():
-    user = get_current_user()
-    if user['role'] == 'urban':
-        return jsonify({'error': 'Accès refusé : gestionnaire en lecture seule'}), 403
 
-    data       = request.get_json()
+    user = get_current_user()
+
+    data = request.get_json()
+
     from_node  = data.get('from_node', '').upper()
     to_node    = data.get('to_node', '').upper()
+
     distance   = float(data.get('distance', 0))
     passengers = int(data.get('passengers', 1))
+
     intensity  = data.get('intensity', 'med')
+
     from_name  = data.get('from_name', from_node)
     to_name    = data.get('to_name', to_node)
 
+    # validations
     if not from_node or not to_node:
         return jsonify({'error': 'Nœuds invalides'}), 400
+
     if from_node == to_node:
         return jsonify({'error': 'Départ et arrivée identiques'}), 400
+
     if distance <= 0:
         return jsonify({'error': 'Distance invalide'}), 400
 
+    if passengers <= 0:
+        return jsonify({'error': 'Nombre de passagers invalide'}), 400
+
     duration = round(distance / 30 * 60)
-    date     = datetime.now().strftime('%Y-%m-%d')
+
+    date = datetime.now().strftime('%Y-%m-%d')
 
     db = get_db()
-    db.execute(
-        '''INSERT INTO trips (user_id, from_node, to_node, from_name, to_name,
-           distance, duration, passengers, intensity, status, date, week_count)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)''',
-        (user['id'], from_node, to_node, from_name, to_name,
-         distance, duration, passengers, intensity, 'active', date, 0)
-    )
-    db.commit()
-    trip = db.execute('SELECT * FROM trips ORDER BY id DESC LIMIT 1').fetchone()
 
-    db.execute("INSERT INTO activity_log (type, message, user_id, created_at) VALUES (?,?,?,?)",
-               ('o', f'Nouveau trajet : <strong>{from_name} → {to_name}</strong> ({passengers} passager(s))',
-                user['id'], 'À l\'instant'))
+    db.execute(
+        '''
+        INSERT INTO trips (
+            user_id,
+            from_node,
+            to_node,
+            from_name,
+            to_name,
+            distance,
+            duration,
+            passengers,
+            intensity,
+            status,
+            date,
+            week_count
+        )
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+        ''',
+        (
+            user['id'],
+            from_node,
+            to_node,
+            from_name,
+            to_name,
+            distance,
+            duration,
+            passengers,
+            intensity,
+            'active',
+            date,
+            0
+        )
+    )
+
     db.commit()
-    return jsonify({'success': True, 'trip': dict(trip)}), 201
+
+    trip = db.execute(
+        'SELECT * FROM trips ORDER BY id DESC LIMIT 1'
+    ).fetchone()
+
+    # log activité
+    db.execute(
+        '''
+        INSERT INTO activity_log (
+            type,
+            message,
+            user_id,
+            created_at
+        )
+        VALUES (?,?,?,?)
+        ''',
+        (
+            'o',
+            f'Nouveau trajet : <strong>{from_name} → {to_name}</strong>',
+            user['id'],
+            'À l\'instant'
+        )
+    )
+
+    db.commit()
+
+    return jsonify({
+        'success': True,
+        'trip': dict(trip)
+    }), 201
 
 
 @app.route('/api/trips/<int:trip_id>', methods=['PUT'])
 @login_required
+@role_required('admin', 'driver')
 def update_trip(trip_id):
+
     user = get_current_user()
-    db   = get_db()
-    trip = db.execute('SELECT * FROM trips WHERE id=?', (trip_id,)).fetchone()
+
+    db = get_db()
+
+    trip = db.execute(
+        'SELECT * FROM trips WHERE id=?',
+        (trip_id,)
+    ).fetchone()
+
     if not trip:
         return jsonify({'error': 'Trajet introuvable'}), 404
+
     trip = dict(trip)
 
+    # seul admin ou propriétaire
     if user['role'] != 'admin' and trip['user_id'] != user['id']:
         return jsonify({'error': 'Accès refusé'}), 403
 
-    data       = request.get_json()
-    from_node  = data.get('from_node', trip['from_node']).upper()
-    to_node    = data.get('to_node',   trip['to_node']).upper()
-    distance   = float(data.get('distance',   trip['distance']))
-    passengers = int(data.get('passengers',   trip['passengers']))
-    intensity  = data.get('intensity', trip['intensity'])
-    status     = data.get('status',    trip['status'])
-    from_name  = data.get('from_name', from_node)
-    to_name    = data.get('to_name',   to_node)
-    duration   = round(distance / 30 * 60)
+    data = request.get_json()
+
+    from_node = data.get(
+        'from_node',
+        trip['from_node']
+    ).upper()
+
+    to_node = data.get(
+        'to_node',
+        trip['to_node']
+    ).upper()
+
+    distance = float(
+        data.get('distance', trip['distance'])
+    )
+
+    passengers = int(
+        data.get('passengers', trip['passengers'])
+    )
+
+    intensity = data.get(
+        'intensity',
+        trip['intensity']
+    )
+
+    status = data.get(
+        'status',
+        trip['status']
+    )
+
+    from_name = data.get(
+        'from_name',
+        from_node
+    )
+
+    to_name = data.get(
+        'to_name',
+        to_node
+    )
+
+    duration = round(distance / 30 * 60)
 
     db.execute(
-        '''UPDATE trips SET from_node=?, to_node=?, from_name=?, to_name=?,
-           distance=?, duration=?, passengers=?, intensity=?, status=? WHERE id=?''',
-        (from_node, to_node, from_name, to_name, distance, duration, passengers, intensity, status, trip_id)
+        '''
+        UPDATE trips
+        SET
+            from_node=?,
+            to_node=?,
+            from_name=?,
+            to_name=?,
+            distance=?,
+            duration=?,
+            passengers=?,
+            intensity=?,
+            status=?
+        WHERE id=?
+        ''',
+        (
+            from_node,
+            to_node,
+            from_name,
+            to_name,
+            distance,
+            duration,
+            passengers,
+            intensity,
+            status,
+            trip_id
+        )
     )
-    db.execute("INSERT INTO activity_log (type, message, user_id, created_at) VALUES (?,?,?,?)",
-               ('b', f'Trajet <strong>#{trip_id}</strong> modifié', user['id'], 'À l\'instant'))
+
+    db.execute(
+        '''
+        INSERT INTO activity_log (
+            type,
+            message,
+            user_id,
+            created_at
+        )
+        VALUES (?,?,?,?)
+        ''',
+        (
+            'b',
+            f'Trajet <strong>#{trip_id}</strong> modifié',
+            user['id'],
+            'À l\'instant'
+        )
+    )
+
     db.commit()
+
     return jsonify({'success': True})
 
 
 @app.route('/api/trips/<int:trip_id>', methods=['DELETE'])
 @login_required
+@role_required('admin', 'driver')
 def delete_trip(trip_id):
+
     user = get_current_user()
-    db   = get_db()
-    trip = db.execute('SELECT * FROM trips WHERE id=?', (trip_id,)).fetchone()
+
+    db = get_db()
+
+    trip = db.execute(
+        'SELECT * FROM trips WHERE id=?',
+        (trip_id,)
+    ).fetchone()
+
     if not trip:
         return jsonify({'error': 'Trajet introuvable'}), 404
+
     trip = dict(trip)
 
+    # seul admin ou propriétaire
     if user['role'] != 'admin' and trip['user_id'] != user['id']:
         return jsonify({'error': 'Accès refusé'}), 403
 
-    db.execute('DELETE FROM trips WHERE id=?', (trip_id,))
-    db.execute("INSERT INTO activity_log (type, message, user_id, created_at) VALUES (?,?,?,?)",
-               ('r', f'Trajet <strong>{trip["from_name"]} → {trip["to_name"]}</strong> supprimé',
-                user['id'], 'À l\'instant'))
+    db.execute(
+        'DELETE FROM trips WHERE id=?',
+        (trip_id,)
+    )
+
+    db.execute(
+        '''
+        INSERT INTO activity_log (
+            type,
+            message,
+            user_id,
+            created_at
+        )
+        VALUES (?,?,?,?)
+        ''',
+        (
+            'r',
+            f'Trajet <strong>{trip["from_name"]} → {trip["to_name"]}</strong> supprimé',
+            user['id'],
+            'À l\'instant'
+        )
+    )
+
     db.commit()
+
     return jsonify({'success': True})
 
 
@@ -372,7 +656,10 @@ def delete_user(user_id):
 @app.route('/api/activity')
 @login_required
 def get_activity():
-    db    = get_db()
+    db = get_db()
+    user = get_current_user()
+    if user['role'] not in ('admin', 'urban'):
+        return jsonify({'error': 'Accès refusé'}), 403
     limit = int(request.args.get('limit', 10))
     logs  = [dict(r) for r in db.execute(
         'SELECT * FROM activity_log ORDER BY id DESC LIMIT ?', (limit,)
@@ -590,6 +877,353 @@ def run_dijkstra():
         return jsonify({'error': 'Aucun chemin trouvé'}), 404
 
 
+
+
+# ════════════════════════════════════════
+#  BOOKINGS ROUTES
+# ════════════════════════════════════════
+
+@app.route('/api/bookings', methods=['POST'])
+@login_required
+@role_required('passenger')
+def create_booking():
+
+    user = get_current_user()
+
+    data = request.get_json()
+
+    trip_id = data.get('trip_id')
+
+    if not trip_id:
+        return jsonify({
+            'error': 'trip_id requis'
+        }), 400
+
+    db = get_db()
+
+    # vérifier trajet
+    trip = db.execute(
+        '''
+        SELECT *
+        FROM trips
+        WHERE id = ?
+        ''',
+        (trip_id,)
+    ).fetchone()
+
+    if not trip:
+        return jsonify({
+            'error': 'Trajet introuvable'
+        }), 404
+
+    trip = dict(trip)
+
+    # trajet actif seulement
+    if trip['status'] != 'active':
+        return jsonify({
+            'error': 'Trajet indisponible'
+        }), 400
+
+    # empêcher réservation propre trajet
+    if trip['user_id'] == user['id']:
+        return jsonify({
+            'error': 'Impossible de réserver votre propre trajet'
+        }), 400
+
+
+    # vérifier réservation existante
+    existing = db.execute(
+        '''
+        SELECT id
+        FROM bookings
+        WHERE trip_id = ?
+        AND passenger_id = ?
+        ''',
+        (
+            trip_id,
+            user['id']
+        )
+    ).fetchone()
+
+    if existing:
+        return jsonify({
+            'error': 'Réservation déjà existante'
+        }), 409
+
+    created_at = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+    # créer réservation
+    db.execute(
+        '''
+        INSERT INTO bookings (
+            trip_id,
+            passenger_id,
+            status,
+            created_at
+        )
+        VALUES (?,?,?,?)
+        ''',
+        (
+            trip_id,
+            user['id'],
+            'pending',
+            created_at
+        )
+    )
+
+    # log activité
+    db.execute(
+        '''
+        INSERT INTO activity_log (
+            type,
+            message,
+            user_id,
+            created_at
+        )
+        VALUES (?,?,?,?)
+        ''',
+        (
+            'o',
+            f'Nouvelle réservation sur trajet #{trip_id}',
+            user['id'],
+            "À l'instant"
+        )
+    )
+
+    db.commit()
+
+    booking = db.execute(
+        '''
+        SELECT *
+        FROM bookings
+        ORDER BY id DESC
+        LIMIT 1
+        '''
+    ).fetchone()
+
+    return jsonify({
+        'success': True,
+        'booking': dict(booking)
+    }), 201
+
+
+@app.route('/api/bookings', methods=['GET'])
+@login_required
+def get_bookings():
+
+    user = get_current_user()
+
+    db = get_db()
+
+    # PASSENGER → ses réservations
+    if user['role'] == 'passenger':
+
+        bookings = db.execute(
+            '''
+            SELECT
+                b.*,
+                t.from_name,
+                t.to_name,
+                t.date
+            FROM bookings b
+            JOIN trips t ON b.trip_id = t.id
+            WHERE b.passenger_id = ?
+            ORDER BY b.id DESC
+            ''',
+            (user['id'],)
+        ).fetchall()
+
+    # DRIVER → réservations reçues
+    elif user['role'] == 'driver':
+
+        bookings = db.execute(
+            '''
+            SELECT
+                b.*,
+                t.from_name,
+                t.to_name,
+                t.date,
+                u.name as passenger_name
+            FROM bookings b
+            JOIN trips t ON b.trip_id = t.id
+            JOIN users u ON b.passenger_id = u.id
+            WHERE t.user_id = ?
+            ORDER BY b.id DESC
+            ''',
+            (user['id'],)
+        ).fetchall()
+
+    # ADMIN / URBAN → tout voir
+    else:
+
+        bookings = db.execute(
+            '''
+            SELECT *
+            FROM bookings
+            ORDER BY id DESC
+            '''
+        ).fetchall()
+
+    return jsonify({
+        'bookings': [
+            dict(b)
+            for b in bookings
+        ],
+        'total': len(bookings)
+    })
+
+
+@app.route('/api/bookings/<int:booking_id>', methods=['PUT'])
+@login_required
+@role_required('admin', 'driver')
+def update_booking(booking_id):
+
+    user = get_current_user()
+
+    data = request.get_json()
+
+    status = data.get('status')
+
+    if status not in ('accepted', 'rejected'):
+        return jsonify({
+            'error': 'Status invalide'
+        }), 400
+
+    db = get_db()
+
+    booking = db.execute(
+        '''
+        SELECT
+            b.*,
+            t.user_id as driver_id
+        FROM bookings b
+        JOIN trips t ON b.trip_id = t.id
+        WHERE b.id = ?
+        ''',
+        (booking_id,)
+    ).fetchone()
+
+    if not booking:
+        return jsonify({
+            'error': 'Réservation introuvable'
+        }), 404
+
+    booking = dict(booking)
+
+    # seul admin ou propriétaire trajet
+    if (
+        user['role'] != 'admin'
+        and booking['driver_id'] != user['id']
+    ):
+        return jsonify({
+            'error': 'Accès refusé'
+        }), 403
+
+    db.execute(
+        '''
+        UPDATE bookings
+        SET status = ?
+        WHERE id = ?
+        ''',
+        (
+            status,
+            booking_id
+        )
+    )
+
+    db.execute(
+        '''
+        INSERT INTO activity_log (
+            type,
+            message,
+            user_id,
+            created_at
+        )
+        VALUES (?,?,?,?)
+        ''',
+        (
+            'b',
+            f'Réservation #{booking_id} → {status}',
+            user['id'],
+            "À l'instant"
+        )
+    )
+
+    db.commit()
+
+    return jsonify({
+        'success': True,
+        'status': status
+    })
+
+
+@app.route('/api/bookings/<int:booking_id>', methods=['DELETE'])
+@login_required
+def cancel_booking(booking_id):
+
+    user = get_current_user()
+
+    db = get_db()
+
+    booking = db.execute(
+        '''
+        SELECT *
+        FROM bookings
+        WHERE id = ?
+        ''',
+        (booking_id,)
+    ).fetchone()
+
+    if not booking:
+        return jsonify({
+            'error': 'Réservation introuvable'
+        }), 404
+
+    booking = dict(booking)
+
+    # seul passager propriétaire ou admin
+    if (
+        user['role'] != 'admin'
+        and booking['passenger_id'] != user['id']
+    ):
+        return jsonify({
+            'error': 'Accès refusé'
+        }), 403
+
+    db.execute(
+        '''
+        DELETE FROM bookings
+        WHERE id = ?
+        ''',
+        (booking_id,)
+    )
+
+    db.execute(
+        '''
+        INSERT INTO activity_log (
+            type,
+            message,
+            user_id,
+            created_at
+        )
+        VALUES (?,?,?,?)
+        ''',
+        (
+            'r',
+            f'Réservation #{booking_id} annulée',
+            user['id'],
+            "À l'instant"
+        ),
+    )
+
+    db.commit()
+
+    return jsonify({
+        'success': True
+    })
+
+
+
 # ════════════════════════════════════════
 #  EXPORT CSV + DB INFO + RESET
 # ════════════════════════════════════════
@@ -646,3 +1280,4 @@ if __name__ == '__main__':
     print("║  http://127.0.0.1:5000               ║")
     print("╚══════════════════════════════════════╝")
     app.run(debug=True, port=5000)
+    

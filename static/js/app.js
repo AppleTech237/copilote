@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════
-   COPILOTE — app.js (fichier JS unique)
-   Contient : API, Auth, Map, Dijkstra, Navigation, Modals
+   COPILOTE — app.js (tek bir JS dosyası)
+   İçerir : API, Auth, Map, Dijkstra, Navigation, Modals
    ═══════════════════════════════════════════════════════ */
 
 // ════════════════════════════════════════
@@ -12,7 +12,7 @@ const API = {
     if (body) opts.body = JSON.stringify(body);
     const res  = await fetch('/api' + endpoint, opts);
     const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Erreur serveur');
+    if (!res.ok) throw new Error(data.error || 'Sunucu hatası');
     return data;
   },
   register:     (d)       => API.call('POST',   '/auth/register', d),
@@ -45,10 +45,111 @@ const API = {
 let currentUser = null;
 
 const ROLE_LABELS = {
-  admin: '👑 Administrateur', driver: '🚗 Conducteur',
-  passenger: '👤 Passager',   urban:  '🏙️ Gestionnaire urbain',
+  admin: '👑 Yönetici', driver: '🚗 Sürücü',
+  passenger: '👤 Yolcu',   urban:  '🏙️ şehir yöneticisi',
 };
 const ROLE_COLORS = { admin:'bad', driver:'high', passenger:'med', urban:'warn' };
+
+let currentLanguage = 'tr';
+
+const TRANSLATIONS = {
+
+  fr: {
+
+    dashboard: 'Kontrol Paneli',
+    map: 'İnteraktif Harita',
+    trips: 'Yolculuklarım',
+    bookings: 'Rezervasyonlar',
+    stats: 'İstatistikler',
+    users: 'Kullanıcılar',
+    database: 'Veritabanı',
+    settings: 'Ayarlar',
+
+    logout: 'Cıkış Yap',
+
+    add_trip: 'Yeni Yolculuk',
+
+    active: 'Actif',
+    done: 'Bitmiş',
+
+    reserve: 'Réserver',
+
+    completed: 'Complet'
+  },
+
+  en: {
+
+    dashboard: 'Dashboard',
+    map: 'Interactive Map',
+    trips: 'My Trips',
+    bookings: 'Bookings',
+    stats: 'Statistics',
+    users: 'Users',
+    database: 'Database',
+    settings: 'Settings',
+
+    logout: 'Logout',
+
+    add_trip: 'New Trip',
+
+    active: 'Active',
+    done: 'Completed',
+
+    reserve: 'Book',
+
+    completed: 'Full'
+  },
+
+  tr: {
+
+    dashboard: 'Kontrol Paneli',
+    map: 'İnteraktif Harita',
+    trips: 'Yolculuklarım',
+    bookings: 'Rezervasyonlar',
+    stats: 'İstatistikler',
+    users: 'Kullanıcılar',
+    database: 'Veritabanı',
+    settings: 'Ayarlar',
+
+    logout: 'Çıkış Yap',
+
+    add_trip: 'Yeni Yolculuk',
+
+    active: 'Aktif',
+    done: 'Tamamlandı',
+
+    reserve: 'Rezervasyon',
+
+    completed: 'Dolu'
+  }
+};
+
+function t(key) {
+
+  return (
+    TRANSLATIONS[currentLanguage]?.[key]
+    || key
+  );
+}
+
+function setLanguage(lang) {
+
+  currentLanguage = lang;
+
+  localStorage.setItem(
+    'copilote_lang',
+    lang
+  );
+
+  buildNav();
+
+  navigateTo(currentPage);
+
+  showToast(
+    'Dil değiştirildi',
+    'success'
+  );
+}
 
 function showRegister() {
   document.getElementById('form-login').classList.remove('active');
@@ -64,6 +165,7 @@ async function doLogin() {
   const password = document.getElementById('login-password').value;
   const errEl    = document.getElementById('login-error');
   errEl.style.display = 'none';
+  errEl.textContent   = '';
   if (!email || !password) { errEl.textContent = 'Remplissez tous les champs.'; errEl.style.display = 'block'; return; }
   try {
     const data = await API.login({ email, password });
@@ -91,16 +193,42 @@ async function doRegister() {
 async function doLogout() {
   try { await API.logout(); } catch(e) {}
   currentUser = null;
+
+  // Détruire les instances de carte Leaflet
   ['main','full','route'].forEach(k => {
     const m = window[k + 'MapInstance'];
     if (m) { m.remove(); window[k + 'MapInstance'] = null; }
   });
+
+  // ── CORRECTION BUG RECONNEXION ──
+  // Réinitialiser les champs du formulaire de connexion
+  const loginEmail    = document.getElementById('login-email');
+  const loginPassword = document.getElementById('login-password');
+  const loginError    = document.getElementById('login-error');
+  if (loginEmail)    loginEmail.value        = '';
+  if (loginPassword) loginPassword.value     = '';
+  if (loginError)  { loginError.textContent  = ''; loginError.style.display = 'none'; }
+
+  // Réinitialiser aussi le formulaire d'inscription
+  ['reg-name','reg-email','reg-password'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  const regError = document.getElementById('reg-error');
+  if (regError) { regError.textContent = ''; regError.style.display = 'none'; }
+
+  // Toujours revenir sur le formulaire de connexion (pas d'inscription)
+  showLogin();
+
   document.getElementById('app-screen').style.display  = 'none';
   document.getElementById('auth-screen').style.display = 'flex';
   showToast('Déconnexion réussie', 'info');
 }
 
 function launchApp() {
+
+  currentLanguage =
+  localStorage.getItem('copilote_lang')
+  || 'tr';
   document.getElementById('auth-screen').style.display = 'none';
   document.getElementById('app-screen').style.display  = 'flex';
 
@@ -288,9 +416,15 @@ let graphNodes  = {}, graphEdges = [];
 
 const NAV_ITEMS = [
   { section: 'Navigation' },
-  { id:'dashboard', icon:'🏠', label:'Tableau de Bord' },
-  { id:'map',       icon:'🗺️', label:'Carte Interactive' },
+  { id:'dashboard', icon:'🏠', label:'Kontrol Paneli' },
+  { id:'map',       icon:'🗺️', label:'İnteraktif Harita' },
   { id:'trips',     icon:'🚗', label:'Mes Trajets' },
+  {
+  id:'bookings',
+  icon:'📌',
+  label:'Réservations',
+  roles:['driver','passenger']
+ },
   { section: 'Analyse' },
   { id:'dijkstra',  icon:'⚡', label:'Optimisation Dijkstra' },
   { id:'stats',     icon:'📊', label:'Statistiques (Pandas)' },
@@ -299,7 +433,7 @@ const NAV_ITEMS = [
   { id:'users',     icon:'🔐', label:'Utilisateurs',   roles:['admin','urban'] },
   { id:'database',  icon:'🗄️', label:'Base de Données', roles:['admin','urban'] },
   { section: 'Système' },
-  { id:'settings',  icon:'⚙️', label:'Paramètres' },
+  { id:'settings',  icon:'⚙️', label:'Ayarlar' },
 ];
 
 function buildNav() {
@@ -315,7 +449,7 @@ function buildNav() {
     } else {
       const a = document.createElement('a');
       a.className = 'nav-item' + (item.id === currentPage ? ' active' : '');
-      a.innerHTML = `<span class="nav-icon">${item.icon}</span><span>${item.label}</span>`;
+      a.innerHTML = `<span class="nav-icon">${item.icon}</span><span>${item.label || t(item.labelKey)}</span>`;
       a.onclick   = () => navigateTo(item.id);
       nav.appendChild(a);
     }
@@ -336,14 +470,14 @@ function toggleSidebar(forceClose) {
 
 async function navigateTo(page) {
   currentPage = page;
-  const titles = { dashboard:'Tableau de Bord', map:'Carte Interactive', trips:'Mes Trajets',
-    dijkstra:'Optimisation Dijkstra — NetworkX', stats:'Statistiques — Pandas',
-    actors:'Acteurs du Système', users:'Gestion Utilisateurs', database:'Base de Données SQLite', settings:'Paramètres' };
+  const titles = { dashboard:'Kontrol Paneli', map:'İnteraktif Harita', trips:'Yolculuklarım',
+    dijkstra:'Optimisation Dijkstra — NetworkX', stats:'İstatistikler — Pandas',
+    actors:'Sistem Aktörleri', users:'Kullanıcılar', database:'SQLite Veritabanı', settings:'Ayarlar' };
   document.getElementById('page-title').textContent = titles[page] || page;
   buildNav();
 
   const container = document.getElementById('app-content');
-  container.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div><p>Chargement depuis Flask...</p></div>`;
+  container.innerHTML = `<div class="empty-state"><div class="empty-icon">⏳</div><p>Yükleniyor...</p></div>`;
 
   if (!Object.keys(graphNodes).length) {
     try {
@@ -357,6 +491,10 @@ async function navigateTo(page) {
     case 'map':       renderMapPage(container);           break;
     case 'trips':     await renderTripsPage(container);   break;
     case 'dijkstra':  renderDijkstraPage(container);      break;
+    case 'bookings':
+    document.getElementById('page-title').textContent = 'Réservations';
+    await loadBookings();
+    break;
     case 'stats':     await renderStatsPage(container);   break;
     case 'actors':    renderActorsPage(container);        break;
     case 'users':     await renderUsersPage(container);   break;
@@ -387,47 +525,47 @@ async function renderDashboard(container) {
 
   container.innerHTML = `
   <div class="kpi-grid">
-    <div class="kpi-card orange fade-up" style="animation-delay:.05s"><div class="kpi-icon">🚗</div><div class="kpi-label">Trajets Actifs</div><div class="kpi-value">${s.active_trips}</div><div class="kpi-change up">Base SQLite</div></div>
-    <div class="kpi-card blue fade-up" style="animation-delay:.1s"><div class="kpi-icon">👥</div><div class="kpi-label">Utilisateurs</div><div class="kpi-value">${s.total_users}</div><div class="kpi-change up">Enregistrés</div></div>
-    <div class="kpi-card amber fade-up" style="animation-delay:.15s"><div class="kpi-icon">🌱</div><div class="kpi-label">CO₂ Économisé</div><div class="kpi-value">${s.co2_saved_kg} kg</div><div class="kpi-change up">Calculé par Pandas</div></div>
-    <div class="kpi-card red fade-up" style="animation-delay:.2s"><div class="kpi-icon">📍</div><div class="kpi-label">Total Trajets</div><div class="kpi-value">${s.total_trips}</div><div class="kpi-change">Base SQLite</div></div>
+    <div class="kpi-card orange fade-up" style="animation-delay:.05s"><div class="kpi-icon">🚗</div><div class="kpi-label">Aktif İşe Gidiş Gelişler</div><div class="kpi-value">${s.active_trips}</div><div class="kpi-change up">Base SQLite</div></div>
+    <div class="kpi-card blue fade-up" style="animation-delay:.1s"><div class="kpi-icon">👥</div><div class="kpi-label">Kullanıcılar</div><div class="kpi-value">${s.total_users}</div><div class="kpi-change up">Kayıtlı</div></div>
+    <div class="kpi-card amber fade-up" style="animation-delay:.15s"><div class="kpi-icon">🌱</div><div class="kpi-label">CO₂ Tasarrufu</div><div class="kpi-value">${s.co2_saved_kg} kg</div><div class="kpi-change up">Pandas ile Hesaplanan</div></div>
+    <div class="kpi-card red fade-up" style="animation-delay:.2s"><div class="kpi-icon">📍</div><div class="kpi-label">Toplam Yolculuklar</div><div class="kpi-value">${s.total_trips}</div><div class="kpi-change">Base SQLite</div></div>
   </div>
   <div class="grid-3-1">
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">🗺️ Carte — OpenStreetMap (Leaflet)</div><span class="panel-action" onclick="navigateTo('map')">Plein écran →</span></div>
+      <div class="panel-header"><div class="panel-title">🗺️ Kart — OpenStreetMap (Leaflet)</div><span class="panel-action" onclick="navigateTo('map')">Tam ekran →</span></div>
       <div class="panel-body">
         <div id="main-map"></div>
         <div style="margin-top:10px;display:flex;gap:14px;font-size:11px;color:var(--muted);flex-wrap:wrap">
-          <span style="color:var(--accent)">● Trajet actif</span><span style="color:var(--accent2)">● Nœud</span><span style="color:var(--accent3)">● Zone</span>
+          <span style="color:var(--accent)">● Aktif yolculuk</span><span style="color:var(--accent2)">● Nokta</span><span style="color:var(--accent3)">● Bölge</span>
         </div>
       </div>
     </div>
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">⏱ Activité Récente</div><span class="panel-action" onclick="navigateTo('trips')">Voir tout</span></div>
+      <div class="panel-header"><div class="panel-title">⏱ Son Etkinlikler</div><span class="panel-action" onclick="navigateTo('trips')">Tümünü Gör</span></div>
       <div class="panel-body">
-        ${acts.length ? acts.map(a=>`<div class="feed-item"><div class="feed-dot ${a.type||'o'}"></div><div><div class="feed-text">${a.message}</div><div class="feed-time">${a.created_at}</div></div></div>`).join('') : '<div class="empty-state"><div class="empty-icon">📭</div><p>Aucune activité</p></div>'}
+        ${acts.length ? acts.map(a=>`<div class="feed-item"><div class="feed-dot ${a.type||'o'}"></div><div><div class="feed-text">${a.message}</div><div class="feed-time">${a.created_at}</div></div></div>`).join('') : '<div class="empty-state"><div class="empty-icon">📭</div><p>Hiçbir etkinlik yok.</p></div>'}
       </div>
     </div>
   </div>
   <div class="grid-2">
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">📈 Trafic Hebdomadaire (Pandas)</div></div>
+      <div class="panel-header"><div class="panel-title">📈 Haftalık Trafik (Pandas)</div></div>
       <div class="panel-body">
         <div class="bar-chart">
-          ${weekly.map(d=>`<div class="bar-group"><div class="bar" style="height:${Math.round(d.trips/maxDay*100)}%;background:${d.trips===maxDay?'#ff7c20':'#3b82f6'}" title="${d.trips} trajets"></div><div class="bar-lbl">${d.day}</div></div>`).join('')}
+          ${weekly.map(d=>`<div class="bar-group"><div class="bar" style="height:${Math.round(d.trips/maxDay*100)}%;background:${d.trips===maxDay?'#ff7c20':'#3b82f6'}" title="${d.trips} yolculuk"></div><div class="bar-lbl">${d.day}</div></div>`).join('')}
         </div>
         <div style="margin-top:18px">
-          <div class="prog-row"><div class="prog-header"><span class="prog-label">Heure de pointe matin (7h–9h)</span><span class="prog-val" style="color:var(--accent)">78%</span></div><div class="prog-track"><div class="prog-fill" data-width="78" style="background:var(--accent)"></div></div></div>
-          <div class="prog-row"><div class="prog-header"><span class="prog-label">Heure de pointe soir (17h–19h)</span><span class="prog-val" style="color:var(--accent2)">65%</span></div><div class="prog-track"><div class="prog-fill" data-width="65" style="background:var(--accent2)"></div></div></div>
-          <div class="prog-row"><div class="prog-header"><span class="prog-label">Heures creuses</span><span class="prog-val" style="color:var(--muted)">22%</span></div><div class="prog-track"><div class="prog-fill" data-width="22" style="background:var(--muted)"></div></div></div>
+          <div class="prog-row"><div class="prog-header"><span class="prog-label">Sabah yoğun saatler (07:00-09:00)</span><span class="prog-val" style="color:var(--accent)">78%</span></div><div class="prog-track"><div class="prog-fill" data-width="78" style="background:var(--accent)"></div></div></div>
+          <div class="prog-row"><div class="prog-header"><span class="prog-label">Öğle yoğun saatler (12:00-14:00)</span><span class="prog-val" style="color:var(--accent2)">65%</span></div><div class="prog-track"><div class="prog-fill" data-width="65" style="background:var(--accent2)"></div></div></div>
+          <div class="prog-row"><div class="prog-header"><span class="prog-label">Yoğun olmayan saatler</span><span class="prog-val" style="color:var(--muted)">22%</span></div><div class="prog-track"><div class="prog-fill" data-width="22" style="background:var(--muted)"></div></div></div>
         </div>
       </div>
     </div>
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">🏆 Derniers Trajets (SQLite)</div><span class="panel-action" onclick="navigateTo('trips')">Voir tout</span></div>
+      <div class="panel-header"><div class="panel-title">🏆 Onun Yolculuğu (SQLite)</div><span class="panel-action" onclick="navigateTo('trips')">Tümünü Gör</span></div>
       <div class="panel-body">
         <table class="data-table">
-          <thead><tr><th>Trajet</th><th>Passagers</th><th>Intensité</th></tr></thead>
+          <thead><tr><th>Trajet</th><th>Passagers</th><th>Yoğunluk</th></tr></thead>
           <tbody>
           ${trips.slice(0,5).map(t=>`<tr><td><div class="td-main">${t.from_name} → ${t.to_name}</div><div class="td-sub">${t.distance} km · ${t.duration} min</div></td><td>${t.passengers} 👤</td><td><span class="pill ${t.intensity}">${{high:'Élevée',med:'Moyenne',low:'Faible'}[t.intensity]}</span></td></tr>`).join('')}
           </tbody>
@@ -476,14 +614,79 @@ function renderTripRows(trips) {
   if (!trips.length) return `<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--muted)">Aucun trajet trouvé</td></tr>`;
   return trips.map(t => {
     const canE = canEdit(t), canD = canDelete(t);
-    const actions = !isUrban() ? `<td><div class="action-btns">
-      ${canE?`<button class="btn-edit" onclick="showEditTrip(${t.id})">✏️</button>`:''}
-      ${canD?`<button class="btn-del" onclick="confirmDeleteTrip(${t.id})">🗑</button>`:''}
-    </div></td>` : '';
+   const actions = !isUrban() ? `
+<td>
+
+  <div class="action-btns">
+
+    ${
+      currentUser.role === 'passenger'
+      ? `
+      <button
+        class="btn btn-primary btn-sm"
+        onclick="bookTrip(${t.id})">
+
+        📌 Réserver
+
+      </button>
+      `
+      : ''
+    }
+
+    ${
+      canE
+      ? `
+      <button
+        class="btn-edit"
+        onclick="showEditTrip(${t.id})">
+
+        ✏️
+
+      </button>
+      `
+      : ''
+    }
+
+    ${
+      canD
+      ? `
+      <button
+        class="btn-del"
+        onclick="confirmDeleteTrip(${t.id})">
+
+        🗑
+
+      </button>
+      `
+      : ''
+    }
+
+  </div>
+
+</td>
+` : '';
+
     return `<tr>
       <td style="padding-left:18px"><div class="td-main">${t.from_name} → ${t.to_name}</div></td>
       <td>${t.distance} km · ${t.duration} min</td>
-      <td>${t.passengers} 👤</td>
+      <td><div>
+
+  ${t.passengers} 👤
+
+  ${
+    typeof t.seats_left !== 'undefined'
+      ? `<div
+          style="
+            font-size:11px;
+            color:var(--muted);
+            margin-top:2px;
+    ${t.seats_left} ${t.seats_left === 1 ? 'place restante' : 'places restantes'}
+          ${t.seats_left} place(s) restante(s)
+        </div>`
+      : ''
+  }
+
+</div></td>
       <td><span class="pill ${t.intensity}">${{high:'Élevée',med:'Moyenne',low:'Faible'}[t.intensity]}</span></td>
       <td><span class="pill ${t.status==='active'?'ok':'low'}">${t.status==='active'?'Actif':'Terminé'}</span></td>
       <td>${t.date||'—'}</td>
@@ -554,34 +757,34 @@ async function renderStatsPage(container) {
   </div>`;
 }
 
-// ══ ACTORS PAGE ══
+// ══ OYUNCULAR SAYFASI ══
 function renderActorsPage(container) {
   const actors = [
-    { icon:'🚗', name:'Conducteur',        role:'Propose un trajet',   need:'Trouver des passagers et optimiser son itinéraire', access:'Créer, modifier, supprimer ses trajets' },
-    { icon:'👤', name:'Passager',           role:'Cherche un trajet',   need:'Trouver le meilleur itinéraire rapidement',         access:'Consulter et proposer des trajets' },
-    { icon:'🏙️', name:'Gestionnaire urbain',role:'Analyse les données', need:'Identifier flux et zones sous-utilisées',            access:'Lecture seule, statistiques, BDD' },
-    { icon:'👑', name:'Administrateur',     role:'Gère le système',     need:'Assurer la fiabilité des données',                  access:'Accès total, gestion utilisateurs' },
+    { icon:'🚗', name:'Sürücü',        role:'Bir rota önerin',   need:'Yolcu bulma ve rotanızı optimize etme', access:'Rotalarınızı oluşturun, değiştirin, silin.' },
+    { icon:'👤', name:'Yolcu',           role:'Araç arıyorum',   need:'En iyi rotayı hızlıca bulun',         access:'Rotaları görüntüle ve öner' },
+    { icon:'🏙️', name:'şehir yöneticisi',role:'Verileri analiz edin.', need:'Akışları ve az kullanılan alanları belirleyin.',            access:'salt okunur, istatistikler, veritabanı' },
+    { icon:'👑', name:'Yönetici',     role:'Sistemi yönetir.',     need:'Veri güvenilirliğinin sağlanması',                  access:'Tam erişim, kullanıcı yönetimi' },
   ];
   container.innerHTML = `
   <div class="panel fade-up" style="margin-bottom:20px">
-    <div class="panel-header"><div class="panel-title">👥 Acteurs du Système</div></div>
+    <div class="panel-header"><div class="panel-title">👥 Sistem Aktörleri</div></div>
     <div class="panel-body">
-      <p style="color:var(--text2);margin-bottom:20px;font-size:13px">Quatre types d'acteurs distincts interviennent dans le système CoPilote, chacun avec des droits d'accès spécifiques gérés par le backend Flask.</p>
+      <p style="color:var(--text2);margin-bottom:20px;font-size:13px">CoPilote sisteminde, her birinin Flask arka ucu tarafından yönetilen belirli erişim haklarına sahip dört farklı aktör türü yer almaktadır.</p>
       <div class="actors-grid">
-        ${actors.map((a,i)=>`<div class="actor-card fade-up" style="animation-delay:${i*.08}s"><div class="actor-icon">${a.icon}</div><div><div class="actor-name">${a.name}</div><div class="actor-role">Rôle : ${a.role}</div><div class="actor-need">Besoin : ${a.need}</div><div style="margin-top:8px;font-size:11px;color:var(--accent)">Accès : ${a.access}</div></div></div>`).join('')}
+        ${actors.map((a,i)=>`<div class="actor-card fade-up" style="animation-delay:${i*.08}s"><div class="actor-icon">${a.icon}</div><div><div class="actor-name">${a.name}</div><div class="actor-role">Rol : ${a.role}</div><div class="actor-need">İhtiyaç : ${a.need}</div><div style="margin-top:8px;font-size:11px;color:var(--accent)">Erişim : ${a.access}</div></div></div>`).join('')}
       </div>
     </div>
   </div>
   <div class="panel fade-up">
-    <div class="panel-header"><div class="panel-title">📋 Tableau Récapitulatif</div></div>
+    <div class="panel-header"><div class="panel-title">📋 Özet Tablosu</div></div>
     <div class="panel-body" style="padding:0">
       <table class="data-table" style="min-width:500px">
-        <thead><tr><th style="padding-left:18px">Acteur</th><th>Rôle</th><th>Besoin Principal</th><th>Accès</th></tr></thead>
+        <thead><tr><th style="padding-left:18px">Acteur</th><th>Rôle</th><th>Ana İhtiyaç</th><th>Erişim</th></tr></thead>
         <tbody>
-          <tr><td style="padding-left:18px"><strong>🚗 Conducteur</strong></td><td>Propose un trajet</td><td>Trouver des passagers</td><td><span class="pill high">Trajets CRUD</span></td></tr>
-          <tr><td style="padding-left:18px"><strong>👤 Passager</strong></td><td>Cherche un trajet</td><td>Meilleur itinéraire</td><td><span class="pill med">Consultation</span></td></tr>
-          <tr><td style="padding-left:18px"><strong>🏙️ Gestionnaire</strong></td><td>Analyse les données</td><td>Identifier flux et zones</td><td><span class="pill warn">Stats + BDD</span></td></tr>
-          <tr><td style="padding-left:18px"><strong>👑 Administrateur</strong></td><td>Gère le système</td><td>Fiabilité des données</td><td><span class="pill bad">Accès total</span></td></tr>
+          <tr><td style="padding-left:18px"><strong>🚗 Sürücü</strong></td><td>Bir rota önerin</td><td>Yolcuları bulun</td><td><span class="pill high">CRUD rotaları</span></td></tr>
+          <tr><td style="padding-left:18px"><strong>👤 Yolcu</strong></td><td>Araç arıyorum</td><td>En iyi rota</td><td><span class="pill med">Danışma</span></td></tr>
+          <tr><td style="padding-left:18px"><strong>🏙️ şehir yöneticisi</strong></td><td>Verileri analiz edin.</td><td>Akışları ve alanları belirleyin</td><td><span class="pill warn">İstatistikler + Veritabanı</span></td></tr>
+          <tr><td style="padding-left:18px"><strong>👑 Yönetici</strong></td><td>Sistemi yönetir.</td><td>Veri güvenilirliği</td><td><span class="pill bad">Tam erişim</span></td></tr>
         </tbody>
       </table>
     </div>
@@ -590,21 +793,21 @@ function renderActorsPage(container) {
 
 // ══ USERS PAGE ══
 async function renderUsersPage(container) {
-  if (!isAdmin() && !isUrban()) { container.innerHTML = `<div class="empty-state"><div class="empty-icon">🔐</div><p>Accès réservé</p></div>`; return; }
+  if (!isAdmin() && !isUrban()) { container.innerHTML = `<div class="empty-state"><div class="empty-icon">🔐</div><p>Kısıtlı erişim</p></div>`; return; }
   const data  = await API.getUsers().catch(() => ({ users:[] }));
   const users = data.users;
   container.innerHTML = `
   <div class="kpi-grid" style="grid-template-columns:repeat(4,1fr)">
-    <div class="kpi-card blue fade-up"><div class="kpi-icon">👥</div><div class="kpi-label">Total</div><div class="kpi-value">${users.length}</div></div>
-    <div class="kpi-card orange fade-up"><div class="kpi-icon">🚗</div><div class="kpi-label">Conducteurs</div><div class="kpi-value">${users.filter(u=>u.role==='driver').length}</div></div>
-    <div class="kpi-card amber fade-up"><div class="kpi-icon">👤</div><div class="kpi-label">Passagers</div><div class="kpi-value">${users.filter(u=>u.role==='passenger').length}</div></div>
-    <div class="kpi-card green fade-up"><div class="kpi-icon">🏙️</div><div class="kpi-label">Gestionnaires</div><div class="kpi-value">${users.filter(u=>u.role==='urban').length}</div></div>
+    <div class="kpi-card blue fade-up"><div class="kpi-icon">👥</div><div class="kpi-label">Toplam</div><div class="kpi-value">${users.length}</div></div>
+    <div class="kpi-card orange fade-up"><div class="kpi-icon">🚗</div><div class="kpi-label">Sürücüler</div><div class="kpi-value">${users.filter(u=>u.role==='driver').length}</div></div>
+    <div class="kpi-card amber fade-up"><div class="kpi-icon">👤</div><div class="kpi-label">Yolcular</div><div class="kpi-value">${users.filter(u=>u.role==='passenger').length}</div></div>
+    <div class="kpi-card green fade-up"><div class="kpi-icon">🏙️</div><div class="kpi-label">Yöneticiler</div><div class="kpi-value">${users.filter(u=>u.role==='urban').length}</div></div>
   </div>
   <div class="panel fade-up">
-    <div class="panel-header"><div class="panel-title">🔐 Utilisateurs enregistrés (SQLite)</div></div>
+    <div class="panel-header"><div class="panel-title">🔐 Kayıtlı kullanıcılar (SQLite)</div></div>
     <div class="panel-body" style="padding:0">
       <table class="data-table" style="min-width:620px">
-        <thead><tr><th style="padding-left:18px">Utilisateur</th><th>Email</th><th>Rôle</th><th>Inscrit le</th><th>Trajets</th>${isAdmin()?'<th>Actions</th>':''}</tr></thead>
+        <thead><tr><th style="padding-left:18px">Kullanıcı</th><th>E-posta</th><th>Rôle</th><th>Kayıtlı olduğu tarih</th><th>Yolculuklar</th>${isAdmin()?'<th>Eylemler</th>':''}</tr></thead>
         <tbody>
         ${users.map(u=>`<tr>
           <td style="padding-left:18px"><div style="display:flex;align-items:center;gap:10px">
@@ -622,8 +825,8 @@ async function renderUsersPage(container) {
 }
 
 async function deleteUser(id, name) {
-  if (!confirm(`Supprimer l'utilisateur "${name}" et tous ses trajets ?`)) return;
-  try { await API.deleteUser(id); showToast(`Utilisateur ${name} supprimé`, 'success'); navigateTo('users'); }
+  if (!confirm(`Kullanıcı "${name}" ve tüm yollarını silmek istiyor musunuz?`)) return;
+  try { await API.deleteUser(id); showToast(`Kullanıcı ${name} silindi`, 'success'); navigateTo('users'); }
   catch(e) { showToast(e.message, 'error'); }
 }
 
@@ -633,7 +836,7 @@ async function renderDBPage(container) {
   container.innerHTML = `
   <div class="grid-2">
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">🗄️ Schéma SQLite — copilote.db</div></div>
+      <div class="panel-header"><div class="panel-title">🗄️ SQLite Şeması — copilote.db</div></div>
       <div class="panel-body">
         <div class="db-box">
 <span class="db-table-name">TABLE users</span><br>
@@ -663,30 +866,30 @@ async function renderDBPage(container) {
     </div>
     <div style="display:flex;flex-direction:column;gap:16px">
       <div class="panel fade-up">
-        <div class="panel-header"><div class="panel-title">📊 État de la BDD</div></div>
+        <div class="panel-header"><div class="panel-title">📊 BDD Durumu</div></div>
         <div class="panel-body">
-          <div class="stat-row"><div class="stat-icon o">👥</div><div class="stat-info"><div class="stat-name">Utilisateurs</div></div><div class="stat-val" style="color:var(--accent)">${info.users_count}</div></div>
-          <div class="stat-row"><div class="stat-icon b">🚗</div><div class="stat-info"><div class="stat-name">Trajets</div></div><div class="stat-val" style="color:var(--accent2)">${info.trips_count}</div></div>
-          <div class="stat-row"><div class="stat-icon a">📝</div><div class="stat-info"><div class="stat-name">Logs d'activité</div></div><div class="stat-val" style="color:var(--accent3)">${info.activity_count}</div></div>
+          <div class="stat-row"><div class="stat-icon o">👥</div><div class="stat-info"><div class="stat-name">Kullanıcılar</div></div><div class="stat-val" style="color:var(--accent)">${info.users_count}</div></div>
+          <div class="stat-row"><div class="stat-icon b">🚗</div><div class="stat-info"><div class="stat-name">Yolculuklar</div></div><div class="stat-val" style="color:var(--accent2)">${info.trips_count}</div></div>
+          <div class="stat-row"><div class="stat-icon a">📝</div><div class="stat-info"><div class="stat-name">Etkinlik Günlükleri</div></div><div class="stat-val" style="color:var(--accent3)">${info.activity_count}</div></div>
         </div>
       </div>
       <div class="panel fade-up">
-        <div class="panel-header"><div class="panel-title">🛠️ Stack Technique</div></div>
+        <div class="panel-header"><div class="panel-title">🛠️ Teknik Yığın</div></div>
         <div class="panel-body">
-          ${[['Python 3.x','Backend Flask','o'],['Flask','API REST','b'],['SQLite','Base de données','a'],['Pandas','Analyse + CSV','o'],['NetworkX','Dijkstra','b'],['Leaflet','Carte interactive','a']].map(([t,r,c])=>`<div class="stat-row"><div class="stat-icon ${c}" style="font-size:10px;font-family:'Syne',sans-serif;font-weight:800">${t[0]}</div><div class="stat-info"><div class="stat-name">${t}</div><div class="stat-desc">${r}</div></div></div>`).join('')}
+          ${[['Python 3.x','Backend Flask','o'],['Flask','API REST','b'],['SQLite','Veritabanı','a'],['Pandas','Analiz + CSV','o'],['NetworkX','Dijkstra','b'],['Leaflet','İnteraktif harita','a']].map(([t,r,c])=>`<div class="stat-row"><div class="stat-icon ${c}" style="font-size:10px;font-family:'Syne',sans-serif;font-weight:800">${t[0]}</div><div class="stat-info"><div class="stat-name">${t}</div><div class="stat-desc">${r}</div></div></div>`).join('')}
         </div>
       </div>
       ${isAdmin()?`<div class="panel fade-up">
-        <div class="panel-header"><div class="panel-title">⚠️ Admin — Réinitialisation</div></div>
-        <div class="panel-body"><button class="btn btn-danger btn-full" onclick="resetDB()">🔄 Réinitialiser la BDD</button></div>
+        <div class="panel-header"><div class="panel-title">⚠️ Yönetici — Sıfırla</div></div>
+        <div class="panel-body"><button class="btn btn-danger btn-full" onclick="resetDB()">🔄 Veritabanını sıfırla</button></div>
       </div>`:''}
     </div>
   </div>`;
 }
 
 async function resetDB() {
-  if (!confirm('Réinitialiser complètement la base de données SQLite ?')) return;
-  try { await API.dbReset(); showToast('BDD réinitialisée, reconnectez-vous', 'info'); doLogout(); }
+  if (!confirm('SQLite veritabanını tamamen sıfırlamak istiyor musunuz?')) return;
+  try { await API.dbReset(); showToast('Veritabanı sıfırlandı, tekrar giriş yapın', 'info'); doLogout(); }
   catch(e) { showToast(e.message, 'error'); }
 }
 
@@ -695,28 +898,217 @@ function renderSettingsPage(container) {
   container.innerHTML = `
   <div class="grid-2">
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">⚙️ Préférences Système</div></div>
+      <div class="panel-header"><div class="panel-title">⚙️ Sistem Tercihleri</div></div>
       <div class="panel-body" style="display:flex;flex-direction:column;gap:14px">
-        <div class="form-group"><label>Nom du système</label><input class="form-input" value="CoPilote v3"></div>
-        <div class="form-group"><label>Ville</label><input class="form-input" value="Gümüşhane, Turquie"></div>
-        <div class="form-group"><label>Langue</label><select class="form-input"><option>Français</option><option>Türkçe</option><option>English</option></select></div>
-        <button class="btn btn-primary" onclick="showToast('Paramètres sauvegardés ✓','success')">Sauvegarder</button>
+        <div class="form-group"><label>Sistem adı</label><input class="form-input" value="CoPilote v3"></div>
+        <div class="form-group"><label>Şehir</label><input class="form-input" value="Gümüşhane, Turkiye"></div>
+        <div class="form-group"><label>Dil</label><select class="form-input"><option>Français</option><option>Türkçe</option><option>English</option></select></div>
+        <button class="btn btn-primary" onclick="showToast('Ayarlar kaydedildi. ✓','success')">kaydetmek</button>
       </div>
     </div>
     <div class="panel fade-up">
-      <div class="panel-header"><div class="panel-title">👤 Mon Compte</div></div>
+      <div class="panel-header"><div class="panel-title">👤 Hesabım</div></div>
       <div class="panel-body" style="display:flex;flex-direction:column;gap:14px">
-        <div class="form-group"><label>Nom</label><input class="form-input" value="${currentUser?.name||''}"></div>
-        <div class="form-group"><label>Email</label><input class="form-input" value="${currentUser?.email||''}" disabled></div>
-        <div class="form-group"><label>Rôle</label><input class="form-input" value="${ROLE_LABELS[currentUser?.role]||''}" disabled></div>
-        <div class="form-group"><label>Nouveau mot de passe</label><input class="form-input" type="password" placeholder="Laisser vide pour ne pas changer"></div>
-        <button class="btn btn-primary" onclick="showToast('Profil mis à jour ✓','success')">Mettre à jour</button>
-        <button class="btn btn-danger" onclick="doLogout()">🚪 Déconnexion</button>
+        <div class="form-group"><label>Ad</label><input class="form-input" value="${currentUser?.name||''}"></div>
+        <div class="form-group"><label>E-posta</label><input class="form-input" value="${currentUser?.email||''}" disabled></div>
+        <div class="form-group"><label>Roll</label><input class="form-input" value="${ROLE_LABELS[currentUser?.role]||''}" disabled></div>
+        <div class="form-group"><label>Yeni şifre</label><input class="form-input" type="password" placeholder="Değiştirmemek için boş bırakın"></div>
+        <button class="btn btn-primary" onclick="showToast('Profil mis à jour ✓','success')">Güncellemek için</button>
+        <button class="btn btn-danger" onclick="doLogout()">🚪 Çıkış yap</button>
       </div>
     </div>
   </div>`;
 }
 
+async function bookTrip(tripId) {
+
+  try {
+
+    const response = await API.call(
+      'POST',
+      '/bookings',
+      {
+        trip_id: tripId
+      }
+    );
+
+    showToast(
+      '✅ Rezervasyon gönderildi',
+      'success'
+    );
+
+    loadBookings();
+
+  } catch (e) {
+
+    showToast(
+      e.message || 'Rezervasyon hatası',
+      'error'
+    );
+  }
+}
+
+
+async function loadBookings() {
+
+  const container = document.getElementById('app-content');
+
+  container.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">⏳</div>
+      <p>Rezervasyonlar yükleniyor...</p>
+    </div>
+  `;
+
+  try {
+
+    const data = await API.call(
+      'GET',
+      '/bookings'
+    );
+
+    const bookings = data.bookings || [];
+
+    if (!bookings.length) {
+
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📭</div>
+          <p>Rezervasyon yok</p>
+        </div>
+      `;
+
+      return;
+    }
+
+    container.innerHTML = `
+      <div class="grid-2">
+
+        ${bookings.map(b => `
+
+          <div class="panel fade-up">
+
+            <div class="panel-header">
+
+              <div class="panel-title">
+                📌 Rezervasyon #${b.id}
+              </div>
+
+              <span class="pill ${
+                b.status === 'accepted'
+                  ? 'ok'
+                  : b.status === 'rejected'
+                  ? 'bad'
+                  : 'warn'
+              }">
+
+                ${b.status}
+
+              </span>
+
+            </div>
+
+            <div class="panel-body">
+
+              <div class="trip-route">
+
+                ${b.from_name || '---'}
+                →
+                ${b.to_name || '---'}
+
+              </div>
+
+              <div class="trip-meta">
+
+                📅 ${b.date || ''}
+
+              </div>
+
+              ${
+                b.passenger_name
+                ? `
+                <div class="trip-meta">
+                  👤 ${b.passenger_name}
+                </div>
+                `
+                : ''
+              }
+
+              ${
+                currentUser.role === 'driver'
+                ? `
+                <div
+                  class="action-btns"
+                  style="margin-top:14px">
+
+                  <button
+                    class="btn btn-success btn-sm"
+                    onclick="updateBooking(${b.id}, 'accepted')">
+
+                    ✅ Kabul etmek
+
+                  </button>
+
+                  <button
+                    class="btn btn-danger btn-sm"
+                    onclick="updateBooking(${b.id}, 'rejected')">
+
+                    ❌ Reddetmek
+
+                  </button>
+
+                </div>
+                `
+                : ''
+              }
+
+            </div>
+
+          </div>
+
+        `).join('')}
+
+      </div>
+    `;
+
+  } catch (e) {
+
+    console.error(e);
+
+    showToast(
+      e.message || 'Rezervasyon hatası',
+      'error'
+    );
+  }
+}
+
+async function updateBooking(id, status) {
+
+  try {
+
+    await API.call(
+      'PUT',
+      `/bookings/${id}`,
+      {
+        status: status
+      }
+    );
+
+    showToast(
+      '✅ Rezervasyon güncellendi',
+      'success'
+    );
+
+    loadBookings();
+
+  } catch (e) {
+
+    showToast(
+      e.message || 'Rezervasyon hatası',
+      'error'
+    );
+  }
+}
 
 // ════════════════════════════════════════
 //  MODALS & HELPERS
@@ -726,7 +1118,7 @@ function getNodeOptions() {
 }
 
 async function showAddTrip() {
-  document.getElementById('modal-trip-title').textContent = 'Nouveau Trajet';
+  document.getElementById('modal-trip-title').textContent = 'Yeni Rota';
   document.getElementById('edit-trip-id').value = '';
   const opts = getNodeOptions();
   document.getElementById('trip-from').innerHTML = opts;
@@ -740,7 +1132,7 @@ async function showAddTrip() {
 async function showEditTrip(id) {
   const d    = await API.getTrips().catch(() => ({ trips:[] }));
   const trip = d.trips.find(t => t.id === id); if (!trip) return;
-  document.getElementById('modal-trip-title').textContent = 'Modifier le Trajet';
+  document.getElementById('modal-trip-title').textContent = 'Rota Düzenle';
   document.getElementById('edit-trip-id').value = id;
   const opts = getNodeOptions();
   document.getElementById('trip-from').innerHTML = opts;
@@ -760,26 +1152,26 @@ async function submitTrip() {
   const dist      = parseFloat(document.getElementById('trip-dist').value);
   const pass      = parseInt(document.getElementById('trip-pass').value);
   const intensity = document.getElementById('trip-intensity').value;
-  if (!from || !to || !dist || !pass) { showToast('Remplissez tous les champs', 'error'); return; }
-  if (from === to) { showToast('Départ et arrivée différents', 'error'); return; }
+  if (!from || !to || !dist || !pass) { showToast('Tüm alanları doldurun', 'error'); return; }
+  if (from === to) { showToast('Başlangıç ve bitiş farklı olmalı', 'error'); return; }
   try {
     const btn = document.getElementById('submit-trip-btn');
-    btn.textContent = 'Enregistrement...'; btn.disabled = true;
+    btn.textContent = 'Kaydediliyor...'; btn.disabled = true;
     const from_name = graphNodes[from]?.name || from;
     const to_name   = graphNodes[to]?.name   || to;
     if (editId) {
       await API.updateTrip(parseInt(editId), { from_node:from, to_node:to, from_name, to_name, distance:dist, passengers:pass, intensity });
-      showToast('Trajet modifié ✓', 'success');
+      showToast('Rota güncellendi ✓', 'success');
     } else {
       await API.createTrip({ from_node:from, to_node:to, from_name, to_name, distance:dist, passengers:pass, intensity });
-      showToast('Trajet créé en SQLite ✓', 'success');
+      showToast('Rota oluşturuldu ✓', 'success');
     }
-    btn.textContent = 'Enregistrer'; btn.disabled = false;
+    btn.textContent = 'Kaydet'; btn.disabled = false;
     closeModal('modal-trip');
     if (currentPage === 'trips' || currentPage === 'dashboard') navigateTo(currentPage);
   } catch(e) {
     showToast(e.message, 'error');
-    document.getElementById('submit-trip-btn').textContent = 'Enregistrer';
+    document.getElementById('submit-trip-btn').textContent = 'Kaydet';
     document.getElementById('submit-trip-btn').disabled   = false;
   }
 }
@@ -787,7 +1179,7 @@ async function submitTrip() {
 function confirmDeleteTrip(id) {
   document.getElementById('modal-confirm').style.display = 'flex';
   document.getElementById('confirm-delete-btn').onclick = async () => {
-    try { await API.deleteTrip(id); closeModal('modal-confirm'); showToast('Trajet supprimé', 'success'); navigateTo('trips'); }
+    try { await API.deleteTrip(id); closeModal('modal-confirm'); showToast('Rota silindi ✓', 'success'); navigateTo('trips'); }
     catch(e) { showToast(e.message, 'error'); }
   };
 }

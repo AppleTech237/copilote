@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CoPilote — Système de Covoiturage Urbain</title>
+<title>CoPilote — Şehir İçi Araç Paylaşım Sistemi</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}">
 <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
@@ -22,48 +22,48 @@
     <!-- LOGIN -->
     <div id="form-login" class="auth-form active">
       <div class="auth-logo">Co<span>Pilote</span></div>
-      <div class="auth-subtitle">Système d'Analyse de Covoiturage</div>
-      <h2 class="auth-title">Connexion</h2>
+      <div class="auth-subtitle">Araç Paylaşımı Analiz Sistemi</div>
+      <h2 class="auth-title">Giriş yapmak</h2>
       <div class="form-group">
-        <label>Email</label>
-        <input type="email" id="login-email" class="form-input" placeholder="votre@email.com" autocomplete="email">
+        <label>E-posta</label>
+        <input type="email" id="login-email" class="form-input" placeholder="e-postanız@email.com" autocomplete="email">
       </div>
       <div class="form-group">
-        <label>Mot de passe</label>
+        <label>Şifre</label>
         <input type="password" id="login-password" class="form-input" placeholder="••••••••">
       </div>
       <div id="login-error" class="auth-error" style="display:none"></div>
-      <button class="btn btn-primary btn-full" onclick="doLogin()">Se connecter</button>
-      <div class="auth-switch">Pas de compte ? <a onclick="showRegister()">S'inscrire</a></div>
+      <button class="btn btn-primary btn-full" onclick="doLogin()">Giriş yapmak</button>
+      <div class="auth-switch">Hesabınız yok mu? <a onclick="showRegister()">Kayıt olmak</a></div>
     </div>
 
     <!-- REGISTER -->
     <div id="form-register" class="auth-form">
       <div class="auth-logo">Co<span>Pilote</span></div>
-      <h2 class="auth-title">Créer un compte</h2>
+      <h2 class="auth-title">Bir hesap oluşturun</h2>
       <div class="form-group">
-        <label>Nom complet</label>
+        <label>Ad Soyad</label>
         <input type="text" id="reg-name" class="form-input" placeholder="Prénom Nom">
       </div>
       <div class="form-group">
-        <label>Email</label>
-        <input type="email" id="reg-email" class="form-input" placeholder="votre@email.com">
+        <label>E-posta</label>
+        <input type="email" id="reg-email" class="form-input" placeholder="e-postanız@email.com">
       </div>
       <div class="form-group">
-        <label>Mot de passe (min. 6 caractères)</label>
+        <label>Şifre (en az 6 karakter)</label>
         <input type="password" id="reg-password" class="form-input" placeholder="••••••••">
       </div>
       <div class="form-group">
-        <label>Rôle</label>
+        <label>Rol</label>
         <select id="reg-role" class="form-input">
-          <option value="driver">🚗 Conducteur — Propose des trajets</option>
-          <option value="passenger">👤 Passager — Cherche des trajets</option>
-          <option value="urban">🏙️ Gestionnaire urbain — Analyse les données</option>
+          <option value="driver">🚗 Sürücü — Yolculuklar önerir</option>
+          <option value="passenger">👤 Yolcu — Yolculuk arar</option>
+          <option value="urban">🏙️ Şehir yöneticisi — Verileri analiz eder.s</option>
         </select>
       </div>
       <div id="reg-error" class="auth-error" style="display:none"></div>
-      <button class="btn btn-primary btn-full" onclick="doRegister()">Créer mon compte</button>
-      <div class="auth-switch">Déjà inscrit ? <a onclick="showLogin()">Se connecter</a></div>
+      <button class="btn btn-primary btn-full" onclick="doRegister()">Hesabımı oluştur</button>
+      <div class="auth-switch">Zaten kayıtlı mısınız? <a onclick="showLogin()">Giriş yapmak</a></div>
     </div>
 
   </div>
@@ -76,12 +76,12 @@
   <aside class="sidebar" id="sidebar">
     <div class="logo">
       <div class="logo-mark">Co<span>Pilote</span></div>
-      <div class="logo-sub">Covoiturage Urbain · Gümüşhane</div>
+      <div class="logo-sub">Şehir İçi Araç Paylaşımı · Gümüşhane</div>
     </div>
     <nav class="nav" id="nav-menu"></nav>
     <div class="sidebar-footer">
       <div class="user-card" id="sidebar-user"></div>
-      <button class="btn-logout" onclick="doLogout()">🚪 Déconnexion</button>
+      <button class="btn-logout" onclick="doLogout()">🚪 Çıkış yap</button>
     </div>
   </aside>
 
@@ -90,17 +90,17 @@
     <div class="topbar">
       <div class="topbar-left">
         <button class="sidebar-toggle" onclick="toggleSidebar()">☰</button>
-        <div class="topbar-title" id="page-title">Tableau de Bord</div>
+        <div class="topbar-title" id="page-title">Kontrol Paneli</div>
       </div>
       <div class="topbar-actions">
-        <div class="live-badge"><span class="status-dot"></span>Flask · SQLite · NetworkX</div>
+        <div class="live-badge"><span class="status-dot"></span>Canlı</div>
         <div class="user-badge" id="topbar-user"></div>
-        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ CSV</button>
-        <button class="btn btn-primary btn-sm" id="btn-add-trip" onclick="showAddTrip()" style="display:none">+ Trajet</button>
+        
+        <button class="btn btn-primary btn-sm" id="btn-add-trip" onclick="showAddTrip()" style="display:none">+ Yolculuk</button>
       </div>
     </div>
     <div id="app-content" class="content">
-      <div class="empty-state"><div class="empty-icon">⏳</div><p>Chargement...</p></div>
+      <div class="empty-state"><div class="empty-icon">⏳</div><p>Yükleniyor...</p></div>
     </div>
   </main>
 </div>
@@ -109,40 +109,40 @@
 <div class="modal-overlay" id="modal-trip" style="display:none">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title" id="modal-trip-title">Nouveau Trajet</div>
+      <div class="modal-title" id="modal-trip-title">Yeni Yolculuk</div>
       <button class="modal-close" onclick="closeModal('modal-trip')">✕</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="edit-trip-id">
       <div class="form-row">
         <div class="form-group">
-          <label>Nœud de départ</label>
+          <label>Kalkış Yeri</label>
           <select id="trip-from" class="form-input"></select>
         </div>
         <div class="form-group">
-          <label>Nœud d'arrivée</label>
+          <label>Varış Yeri</label>
           <select id="trip-to" class="form-input"></select>
         </div>
       </div>
       <div class="form-row">
         <div class="form-group">
-          <label>Distance (km)</label>
+          <label>Mesafe (km)</label>
           <input type="number" id="trip-dist" class="form-input" placeholder="4.2" step="0.1" min="0.1">
         </div>
         <div class="form-group">
-          <label>Passagers</label>
+          <label>Passajerlar</label>
           <input type="number" id="trip-pass" class="form-input" placeholder="3" min="1" max="8">
         </div>
       </div>
       <div class="form-group">
-        <label>Intensité</label>
+        <label>Yoğunluk</label>
         <select id="trip-intensity" class="form-input">
-          <option value="high">🟠 Élevée</option>
-          <option value="med" selected>🔵 Moyenne</option>
-          <option value="low">⚫ Faible</option>
+          <option value="high">🟠 Yüksek</option>
+          <option value="med" selected>🔵 Ortalama</option>
+          <option value="low">⚫ Zayıf</option>
         </select>
       </div>
-      <button class="btn btn-primary btn-full" id="submit-trip-btn" onclick="submitTrip()">Enregistrer</button>
+      <button class="btn btn-primary btn-full" id="submit-trip-btn" onclick="submitTrip()">Kaydet</button>
     </div>
   </div>
 </div>
@@ -151,14 +151,14 @@
 <div class="modal-overlay" id="modal-confirm" style="display:none">
   <div class="modal" style="max-width:380px">
     <div class="modal-header">
-      <div class="modal-title">⚠️ Confirmer la suppression</div>
+      <div class="modal-title">⚠️ Silme işlemini onaylayın</div>
       <button class="modal-close" onclick="closeModal('modal-confirm')">✕</button>
     </div>
     <div class="modal-body">
-      <p style="color:var(--text2);margin-bottom:18px">Cette action est <strong>irréversible</strong>. Le trajet sera supprimé de la base de données SQLite.</p>
+      <p style="color:var(--text2);margin-bottom:18px">Bu işlem <strong>geri alınamaz</strong>. Yolculuk SQLite veri tabanından silinecektir.</p>
       <div style="display:flex;gap:10px">
-        <button class="btn btn-ghost btn-full" onclick="closeModal('modal-confirm')">Annuler</button>
-        <button class="btn btn-danger btn-full" id="confirm-delete-btn">🗑 Supprimer</button>
+        <button class="btn btn-ghost btn-full" onclick="closeModal('modal-confirm')">İptal etmek</button>
+        <button class="btn btn-danger btn-full" id="confirm-delete-btn">🗑 SİLMEK</button>
       </div>
     </div>
   </div>
