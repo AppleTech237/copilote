@@ -166,7 +166,7 @@ async function doLogin() {
   const errEl    = document.getElementById('login-error');
   errEl.style.display = 'none';
   errEl.textContent   = '';
-  if (!email || !password) { errEl.textContent = 'Remplissez tous les champs.'; errEl.style.display = 'block'; return; }
+  if (!email || !password) { errEl.textContent = 'Tüm alanları doldurun.'; errEl.style.display = 'block'; return; }
   try {
     const data = await API.login({ email, password });
     currentUser = data.user;
@@ -181,8 +181,8 @@ async function doRegister() {
   const role     = document.getElementById('reg-role').value;
   const errEl    = document.getElementById('reg-error');
   errEl.style.display = 'none';
-  if (!name || !email || !password) { errEl.textContent = 'Remplissez tous les champs.'; errEl.style.display = 'block'; return; }
-  if (password.length < 6) { errEl.textContent = 'Mot de passe trop court (min. 6 caractères).'; errEl.style.display = 'block'; return; }
+  if (!name || !email || !password) { errEl.textContent = 'Tüm alanları doldurun.'; errEl.style.display = 'block'; return; }
+  if (password.length < 6) { errEl.textContent = 'Şifre çok kısa (en az 6 karakter).'; errEl.style.display = 'block'; return; }
   try {
     const data = await API.register({ name, email, password, role });
     currentUser = data.user;
@@ -194,14 +194,14 @@ async function doLogout() {
   try { await API.logout(); } catch(e) {}
   currentUser = null;
 
-  // Détruire les instances de carte Leaflet
+  // Harita örneklerini temizle
   ['main','full','route'].forEach(k => {
     const m = window[k + 'MapInstance'];
     if (m) { m.remove(); window[k + 'MapInstance'] = null; }
   });
 
-  // ── CORRECTION BUG RECONNEXION ──
-  // Réinitialiser les champs du formulaire de connexion
+  // ── YENİDEN BAĞLANTI HATASI DÜZELTME ──
+  // Giriş formu alanlarını sıfırla
   const loginEmail    = document.getElementById('login-email');
   const loginPassword = document.getElementById('login-password');
   const loginError    = document.getElementById('login-error');
@@ -209,19 +209,19 @@ async function doLogout() {
   if (loginPassword) loginPassword.value     = '';
   if (loginError)  { loginError.textContent  = ''; loginError.style.display = 'none'; }
 
-  // Réinitialiser aussi le formulaire d'inscription
+
   ['reg-name','reg-email','reg-password'].forEach(id => {
     const el = document.getElementById(id); if (el) el.value = '';
   });
   const regError = document.getElementById('reg-error');
   if (regError) { regError.textContent = ''; regError.style.display = 'none'; }
 
-  // Toujours revenir sur le formulaire de connexion (pas d'inscription)
+
   showLogin();
 
   document.getElementById('app-screen').style.display  = 'none';
   document.getElementById('auth-screen').style.display = 'flex';
-  showToast('Déconnexion réussie', 'info');
+  showToast('Çıkış işlemi başarılı', 'info');
 }
 
 function launchApp() {
@@ -418,21 +418,21 @@ const NAV_ITEMS = [
   { section: 'Navigation' },
   { id:'dashboard', icon:'🏠', label:'Kontrol Paneli' },
   { id:'map',       icon:'🗺️', label:'İnteraktif Harita' },
-  { id:'trips',     icon:'🚗', label:'Mes Trajets' },
+  { id:'trips',     icon:'🚗', label:'Yolculuklarım' },
   {
   id:'bookings',
   icon:'📌',
-  label:'Réservations',
+  label:'Rezervasyonlar',
   roles:['driver','passenger']
  },
   { section: 'Analyse' },
-  { id:'dijkstra',  icon:'⚡', label:'Optimisation Dijkstra' },
-  { id:'stats',     icon:'📊', label:'Statistiques (Pandas)' },
-  { id:'actors',    icon:'👥', label:'Acteurs du Système' },
+  { id:'dijkstra',  icon:'⚡', label:'Dijkstra optimizasyonu' },
+  { id:'stats',     icon:'📊', label:'İstatistikler (Pandalar)' },
+  { id:'actors',    icon:'👥', label:'Sistem Aktörleri' },
   { section: 'Administration' },
-  { id:'users',     icon:'🔐', label:'Utilisateurs',   roles:['admin','urban'] },
-  { id:'database',  icon:'🗄️', label:'Base de Données', roles:['admin','urban'] },
-  { section: 'Système' },
+  { id:'users',     icon:'🔐', label:'Kullanıcılar',   roles:['admin','urban'] },
+  { id:'database',  icon:'🗄️', label:'SQLite Veritabanı', roles:['admin','urban'] },
+  { section: 'Sistem' },
   { id:'settings',  icon:'⚙️', label:'Ayarlar' },
 ];
 
@@ -492,7 +492,7 @@ async function navigateTo(page) {
     case 'trips':     await renderTripsPage(container);   break;
     case 'dijkstra':  renderDijkstraPage(container);      break;
     case 'bookings':
-    document.getElementById('page-title').textContent = 'Réservations';
+    document.getElementById('page-title').textContent = 'Rezervasyonlar';
     await loadBookings();
     break;
     case 'stats':     await renderStatsPage(container);   break;
